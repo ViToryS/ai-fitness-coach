@@ -204,7 +204,31 @@ class VideoWindow(QMainWindow):
         self.phase_panel.reset()
 
     def update_frame(self, frame: np.ndarray):
-        rgb_image = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+        h, w = frame.shape[:2]
+
+        target_width = self.video_label.width()
+        target_height = self.video_label.height()
+
+        scale = min(
+            target_width / w,
+            target_height / h,
+            1.0,
+        )
+
+        new_width = max(1, int(w * scale))
+        new_height = max(1, int(h * scale))
+
+        if new_width != w or new_height != h:
+            frame = cv2.resize(
+                frame,
+                (new_width, new_height),
+                interpolation=cv2.INTER_AREA,
+            )
+
+        rgb_image = cv2.cvtColor(
+            frame,
+            cv2.COLOR_BGR2RGB,
+        )
 
         h, w, ch = rgb_image.shape
         bytes_per_line = ch * w
@@ -215,17 +239,10 @@ class VideoWindow(QMainWindow):
             h,
             bytes_per_line,
             QImage.Format_RGB888,
-        ).copy()
+        )
 
         pixmap = QPixmap.fromImage(qt_image)
-
-        self.video_label.setPixmap(
-            pixmap.scaled(
-                self.video_label.size(),
-                Qt.KeepAspectRatio,
-                Qt.SmoothTransformation,
-            )
-        )
+        self.video_label.setPixmap(pixmap)
 
     def show_error(self, message: str):
         self.video_label.setText(f"ОШИБКА:\n{message}")

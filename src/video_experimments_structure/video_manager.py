@@ -13,7 +13,11 @@ from src.core.skeleton_visualizer import draw_skeleton
 from src.exercises.base.exercise import Exercise
 
 
+POSE_MODEL_VARIANT = "full"
 
+POSE_INPUT_SIZE = None
+
+POSE_BENCHMARK = True
 class PoseWorker(QThread):
     error_occurred = Signal(str)
     analysis_event = Signal(object)
@@ -30,9 +34,16 @@ class PoseWorker(QThread):
         self._latest_landmarks = None
         self._last_detection_time = 0.0
 
-    def submit_frame(self, frame: np.ndarray):
+    def submit_frame(
+            self,
+            frame: np.ndarray,
+            timestamp_ms: int,
+    ):
         with self._condition:
-            self._latest_frame = frame.copy()
+            self._latest_frame = (
+                frame.copy(),
+                timestamp_ms,
+            )
             self._condition.notify()
 
     def get_latest_landmarks(self):
@@ -58,7 +69,10 @@ class PoseWorker(QThread):
         analyzer = None
 
         try:
-            pose = PoseEstimator()
+            pose = PoseEstimator(
+                model_variant=POSE_MODEL_VARIANT,
+                input_size=POSE_INPUT_SIZE,
+            )
             analyzer = self.exercise.create_analyzer()
 
             while True:
@@ -69,11 +83,26 @@ class PoseWorker(QThread):
                     if not self._running:
                         break
 
-                    frame = self._latest_frame
+                    frame, timestamp_ms = self._latest_frame
                     self._latest_frame = None
 
-                landmarks = pose.process_frame(frame)
+                    landmarks = pose.process_frame(
+                        frame,
+                        timestamp_ms,
+                    )
+                    if landmarks is not None:
+                        world_landmarks = pose.get_world_landmarks()
 
+                        if world_landmarks is not None:
+                            print(
+                                f"Normalized: {landmarks.shape}, "
+                                f"World: {world_landmarks.shape}"
+                            )
+                    print(
+                        "World range:",
+                        world_landmarks[:, :3].min(axis=0),
+                        world_landmarks[:, :3].max(axis=0),
+                    )
                 events = analyzer.update(
                     landmarks,
                     frame.shape,
@@ -96,6 +125,18 @@ class PoseWorker(QThread):
                     analyzer.reset()
             finally:
                 if pose is not None:
+                    if pose is not None and POSE_BENCHMARK:
+                        print(
+                            f"[PoseBenchmark] Model: {pose.model_variant}"
+                        )
+                        print(
+                            f"[PoseBenchmark] Average inference: "
+                            f"{pose.average_inference_ms:.2f} ms"
+                        )
+                        print(
+                            f"[PoseBenchmark] Processed frames: "
+                            f"{pose.processed_frames}"
+                        )
                     pose.close()
 
 
@@ -141,6 +182,7 @@ class VideoManager(QThread):
 
             frame_delay = 1.0 / fps
             next_frame_time = time.monotonic()
+            frame_index = 0
 
             self.pose_worker = PoseWorker(self.exercise)
 
@@ -173,7 +215,16 @@ class VideoManager(QThread):
                 if not ret:
                     break
 
-                self.pose_worker.submit_frame(frame)
+                timestamp_ms = round(
+                    frame_index * 1000 / fps
+                )
+
+                self.pose_worker.submit_frame(
+                    frame,
+                    timestamp_ms,
+                )
+
+                frame_index += 1
 
                 landmarks, detection_time = (
                     self.pose_worker.get_latest_landmarks()
