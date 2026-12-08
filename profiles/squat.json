@@ -1,0 +1,11 @@
+﻿{
+  "name": "Приседания: базовый",
+  "version": 1,
+  "exercise": "squat",
+  "joints": ["hip", "knee", "ankle"],
+  "visibility_threshold": 0.6,
+  "smoothing_alpha": 0.5,
+  "repetitions": { "target_reps": 10, "target_sets": 3, "announce_every": 1 },
+  "feedback":   { "min_depth_angle": 110.0, "max_torso_lean": 35.0, "knee_tracking_threshold": 0.12 },
+  "audio":      { "enabled": true, "rate": 180, "volume": 1.0, "language": "ru" }
+}

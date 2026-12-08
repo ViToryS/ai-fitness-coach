@@ -1,10 +1,13 @@
 ﻿import sys
 import cv2
 import numpy as np  
-from PySide6.QtWidgets import QMainWindow, QWidget, QVBoxLayout, QLabel, QPushButton, QComboBox, QHBoxLayout
+from PySide6.QtWidgets import (
+    QMainWindow, QWidget, QVBoxLayout, QHBoxLayout, 
+    QLabel, QPushButton, QComboBox
+)
 from PySide6.QtGui import QImage, QPixmap
 from PySide6.QtCore import Qt
-
+from src.ui.phase_panel import PhasePanel
 from src.core.camera import CameraManager
 from src.core.camera_utils import get_available_cameras
 from src.infra.config_manager import save_camera_index, load_camera_index
@@ -13,13 +16,16 @@ class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
         self.setWindowTitle("AI-Тренер")
-        self.resize(800, 600)
+        self.resize(1000, 700)  # Сделал окно чуть больше по умолчанию
         self.camera = None
 
         central_widget = QWidget()
         self.setCentralWidget(central_widget)
-        layout = QVBoxLayout(central_widget)
+        
+        # Главный вертикальный слой
+        main_layout = QVBoxLayout(central_widget)
 
+        # --- Верхняя панель с кнопками ---
         controls_layout = QHBoxLayout()
         self.camera_combo = QComboBox()
         
@@ -37,13 +43,29 @@ class MainWindow(QMainWindow):
         controls_layout.addWidget(self.btn_refresh)
         controls_layout.addWidget(self.btn_start)
         controls_layout.addWidget(self.btn_stop)
-        layout.addLayout(controls_layout)
+        
+        main_layout.addLayout(controls_layout)
 
+        # --- Основная зона: Видео + Панель фаз ---
+        content_layout = QHBoxLayout()
+        
+        # Настройка видео-лейбла
         self.video_label = QLabel("Видео не запущено")
         self.video_label.setAlignment(Qt.AlignCenter)
         self.video_label.setStyleSheet("background-color: black; color: white;")
-        layout.addWidget(self.video_label)
+        self.video_label.setMinimumSize(640, 480) # Задаем минимальный размер!
+        
+        # Панель фаз
+        self.phase_panel = PhasePanel()
+        
+        # Добавляем в горизонтальный слой: видео растягивается (stretch=1), панель - нет (stretch=0)
+        content_layout.addWidget(self.video_label, stretch=1)
+        content_layout.addWidget(self.phase_panel, stretch=0)
+        
+        # Добавляем горизонтальный слой в главный вертикальный
+        main_layout.addLayout(content_layout, stretch=1)
 
+        # --- Подключение сигналов ---
         self.btn_start.clicked.connect(self.start_camera)
         self.btn_stop.clicked.connect(self.stop_camera)
 
@@ -78,8 +100,7 @@ class MainWindow(QMainWindow):
             self.btn_start.setEnabled(False)
 
     def on_landmarks(self, landmarks: np.ndarray):
-        if landmarks.size == 0:
-            return
+        # Пока оставляем пустым, если не нужно
         pass
 
     def start_camera(self):
@@ -93,10 +114,17 @@ class MainWindow(QMainWindow):
 
         save_camera_index(cam_idx)
 
-        self.camera = CameraManager(camera_index=cam_idx)
+        # Передаем путь к профилю, если он есть (опционально)
+        self.camera = CameraManager(camera_index=cam_idx, profile_path="profiles/squat.json")
         self.camera.frame_ready.connect(self.update_frame)
         self.camera.landmarks_ready.connect(self.on_landmarks)
         self.camera.error_occurred.connect(self.show_error)
+
+        # Подключаем новые сигналы
+        self.camera.phase_ready.connect(self.phase_panel.set_phase)
+        self.camera.repetition_ready.connect(self.phase_panel.set_repetitions)
+        self.camera.viewpoint_ready.connect(self.phase_panel.add_viewpoint)
+
         self.camera.start()
 
         self.btn_start.setEnabled(False)
@@ -110,7 +138,7 @@ class MainWindow(QMainWindow):
             self.camera = None
             self.video_label.clear()
             self.video_label.setText("Видео остановлено")
-        
+        self.phase_panel.reset()
         self.btn_start.setEnabled(True)
         self.btn_refresh.setEnabled(True)
         self.btn_stop.setEnabled(False)
@@ -125,6 +153,8 @@ class MainWindow(QMainWindow):
         qt_image = QImage(rgb_image.data, w, h, bytes_per_line, QImage.Format_RGB888)
         
         pixmap = QPixmap.fromImage(qt_image)
+        
+        # Масштабируем картинку под размер лейбла
         self.video_label.setPixmap(pixmap.scaled(
             self.video_label.size(), Qt.KeepAspectRatio, Qt.SmoothTransformation
         ))
