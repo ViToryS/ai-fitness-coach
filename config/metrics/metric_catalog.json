@@ -1,0 +1,98 @@
+{
+  "schema_version": "1.0",
+  "document_type": "metric_catalog",
+  "description": "Каталог поддерживаемых измерений. Профили упражнений ссылаются на измерения по стабильному code. Сам алгоритм расчёта реализуется в Measurement Engine; каталог описывает его назначение, входные точки и единицы.",
+  "coordinate_spaces": {
+    "pose_world_landmarks": {
+      "label": "Мировые координаты MediaPipe Pose",
+      "unit": "meter",
+      "description": "Оценённые 3D-координаты 33 точек тела относительно центра таза. Используются для пространственных измерений.",
+      "source": "MediaPipe Pose Landmarker pose_world_landmarks"
+    },
+    "pose_landmarks": {
+      "label": "Координаты изображения MediaPipe Pose",
+      "unit": "normalized",
+      "description": "Нормализованные координаты изображения. Могут использоваться для наложения скелета и вспомогательных задач, но не являются источником 3D-углов в этом профиле.",
+      "source": "MediaPipe Pose Landmarker pose_landmarks"
+    }
+  },
+  "metrics": [
+    {
+      "code": "knee_internal_angle_3d",
+      "name": "Внутренний угол коленного сустава",
+      "category": "joint_angle",
+      "unit": "degree",
+      "description": "Угол между бедром и голенью с вершиной в коленном суставе. При полностью выпрямленной ноге значение приближается к 180 градусам.",
+      "coordinate_space": "pose_world_landmarks",
+      "calculation": {
+        "algorithm_id": "joint_angle_3d",
+        "vertex_role": "knee",
+        "arm_roles": ["hip", "ankle"],
+        "output_range": {
+          "min": 0,
+          "max": 180
+        }
+      },
+      "landmark_sets": {
+        "left": {
+          "hip": 23,
+          "knee": 25,
+          "ankle": 27
+        },
+        "right": {
+          "hip": 24,
+          "knee": 26,
+          "ankle": 28
+        }
+      },
+      "aggregation_options": ["left", "right", "mean_if_both_reliable", "most_visible_side"],
+      "reliability": {
+        "required_landmark_visibility_min": 0.5,
+        "requires_all_points": true
+      }
+    },
+    {
+      "code": "torso_inclination_sagittal_3d",
+      "name": "Наклон корпуса относительно вертикали",
+      "category": "segment_orientation",
+      "unit": "degree",
+      "description": "Наклон линии от середины таза к середине плеч относительно вертикальной оси в сагиттальной плоскости. Для оценки наклона вперёд предпочтителен боковой ракурс.",
+      "coordinate_space": "pose_world_landmarks",
+      "calculation": {
+        "algorithm_id": "segment_angle_to_reference_axis_3d",
+        "segment_start": "hip_center",
+        "segment_end": "shoulder_center",
+        "reference_axis": "world_vertical",
+        "plane": "sagittal",
+        "direction": "forward_inclination",
+        "output_range": {
+          "min": 0,
+          "max": 180
+        }
+      },
+      "landmark_groups": {
+        "shoulder_center": [11, 12],
+        "hip_center": [23, 24]
+      },
+      "reliability": {
+        "required_landmark_visibility_min": 0.5,
+        "requires_all_points": true,
+        "preferred_viewpoints": ["side"]
+      }
+    }
+  ],
+  "landmark_reference": {
+    "11": "left_shoulder",
+    "12": "right_shoulder",
+    "23": "left_hip",
+    "24": "right_hip",
+    "25": "left_knee",
+    "26": "right_knee",
+    "27": "left_ankle",
+    "28": "right_ankle",
+    "29": "left_heel",
+    "30": "right_heel",
+    "31": "left_foot_index",
+    "32": "right_foot_index"
+  }
+}
