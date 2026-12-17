@@ -15,4 +15,32 @@ class ViewpointChanged:
     count: int
 
 
-AnalysisEvent = PhaseChanged | ViewpointChanged
+@dataclass(frozen=True)
+class SessionStatusChanged:
+    message: str
+    state: str
+    countdown: int
+
+
+@dataclass(frozen=True)
+class TechniqueErrorDetected:
+    code: str
+    message: str
+    phase: str
+    viewpoint: str
+    value: float
+    unit: str
+
+
+@dataclass(frozen=True)
+class TechniqueErrorCleared:
+    code: str
+
+
+AnalysisEvent = (
+    PhaseChanged
+    | ViewpointChanged
+    | SessionStatusChanged
+    | TechniqueErrorDetected
+    | TechniqueErrorCleared
+)

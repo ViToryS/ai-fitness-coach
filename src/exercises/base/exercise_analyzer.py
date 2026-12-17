@@ -6,9 +6,22 @@ class ExerciseAnalyzer:
 
     def __init__(self, analyzers: list[FrameAnalyzer]):
         if not analyzers:
-            raise ValueError("Для упражнения необходим хотя бы один анализатор.")
+            raise ValueError(
+                "Для упражнения необходим хотя бы один анализатор."
+            )
 
         self._analyzers = tuple(analyzers)
+
+    def set_world_landmarks(self, landmarks) -> None:
+        for analyzer in self._analyzers:
+            setter = getattr(
+                analyzer,
+                "set_world_landmarks",
+                None,
+            )
+
+            if callable(setter):
+                setter(landmarks)
 
     def update(self, landmarks, frame_shape) -> list[AnalysisEvent]:
         events = []

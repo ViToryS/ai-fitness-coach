@@ -26,7 +26,7 @@ class MovementAnalyzer:
         self.reset()
 
     def reset(self):
-        """Сбрасывает историю и состояние анализа движения."""
+        """Сбрасывает историю и состояние анализа."""
         self._angles = deque(maxlen=self.smoothing_window)
         self._history = deque(maxlen=self.history_window + 2)
 
@@ -41,7 +41,16 @@ class MovementAnalyzer:
         """Направление движения: -1, 0 или 1."""
         return self._direction
 
-    def update(self, angle: float, timestamp: float) -> tuple[float, bool, bool]:
+    @property
+    def angular_velocity(self) -> float:
+        """Скорость изменения угла в градусах в секунду."""
+        return self._angular_velocity
+
+    def update(
+        self,
+        angle: float,
+        timestamp: float,
+    ) -> tuple[float, bool, bool]:
         """
         Обрабатывает новый угол.
 

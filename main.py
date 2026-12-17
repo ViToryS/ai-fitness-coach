@@ -1,4 +1,4 @@
-﻿import os
+import os
 import warnings
 
 os.environ["OPENCV_LOG_LEVEL"] = "SILENT"
@@ -20,18 +20,22 @@ warnings.filterwarnings(
 )
 
 import sys
+
 import cv2
+from PySide6.QtWidgets import QApplication
 
 try:
-    cv2.utils.logging.setLogLevel(cv2.utils.logging.LOG_LEVEL_SILENT)
+    cv2.utils.logging.setLogLevel(
+        cv2.utils.logging.LOG_LEVEL_SILENT
+    )
 except Exception:
     pass
 
-from PySide6.QtWidgets import QApplication
-from src.ui.main_window import MainWindow
+from src.video_experimments_structure.video_window import VideoWindow
+
 
 if __name__ == "__main__":
     app = QApplication(sys.argv)
-    window = MainWindow()
+    window = VideoWindow()
     window.show()
     sys.exit(app.exec())
