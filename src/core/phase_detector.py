@@ -1,4 +1,3 @@
-
 import time
 from collections import deque
 
@@ -13,7 +12,7 @@ class SquatPhaseDetector:
     COMPLETE = "Завершение"
     NO_POSE = "Поза не обнаружена"
 
-    VISIBILITY_THRESHOLD = 0.5
+    VISIBILITY_THRESHOLD = 0.6
     STANDING_ANGLE = 160
     BOTTOM_ANGLE = 110
     RETURN_ANGLE = 165
@@ -109,7 +108,11 @@ class SquatPhaseDetector:
     def _get_knee_angle(self, landmarks):
         points = np.asarray(landmarks)
 
-        if points.ndim != 2 or points.shape[0] < 29 or points.shape[1] < 4:
+        if (
+            points.ndim != 2
+            or points.shape[0] < 29
+            or points.shape[1] < 4
+        ):
             return None
 
         angles = []
