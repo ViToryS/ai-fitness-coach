@@ -1,4 +1,6 @@
 
+from pathlib import Path
+
 from PySide6.QtCore import QObject
 from PySide6.QtWidgets import QFileDialog, QMessageBox
 
@@ -31,6 +33,7 @@ class TrainingController(QObject):
         self.active_error_code = None
         self.current_phase = None
         self.has_error = False
+
         self._connect_signals()
         self._on_source_mode_changed(self.source_mode)
 
@@ -55,6 +58,9 @@ class TrainingController(QObject):
         )
         self.view.stop_requested.connect(
             self._stop
+        )
+        self.view.camera_combo.currentIndexChanged.connect(
+            self._update_start_availability
         )
 
     def _on_source_mode_changed(self, source_mode):
@@ -162,7 +168,7 @@ class TrainingController(QObject):
 
         self._update_start_availability()
 
-    def _update_start_availability(self):
+    def _update_start_availability(self, *_):
         if self.video is not None and self.video.isRunning():
             self.view.set_start_enabled(False)
             return
@@ -194,7 +200,7 @@ class TrainingController(QObject):
                 return
 
             camera_index = 0
-            source_name = self.video_path
+            source_name = Path(self.video_path).name
         else:
             selected_camera = self.view.camera_combo.currentData()
 
@@ -401,7 +407,11 @@ class TrainingController(QObject):
         )
 
     def _on_error(self, message):
+        if self.has_error:
+            return
+
         self.has_error = True
+
         self.view.set_status(
             "Ошибка анализа. Подробности находятся в журнале."
         )

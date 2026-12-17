@@ -1,3 +1,4 @@
+
 import os
 import warnings
 
@@ -31,11 +32,11 @@ try:
 except Exception:
     pass
 
-from src.video_experimments_structure.video_window import VideoWindow
+from src.ui_redesign.main_window import MainWindow
 
 
 if __name__ == "__main__":
     app = QApplication(sys.argv)
-    window = VideoWindow()
+    window = MainWindow()
     window.show()
     sys.exit(app.exec())

@@ -11,6 +11,9 @@ from PySide6.QtWidgets import (
     QWidget
 )
 
+from src.ui_redesign.controllers.training_controller import (
+    TrainingController,
+)
 from src.ui_redesign.styles.theme import get_app_style
 from src.ui_redesign.views.placeholder_view import PlaceholderView
 from src.ui_redesign.views.training_view import TrainingView
@@ -30,7 +33,9 @@ class MainWindow(QMainWindow):
         self.current_section = "training"
 
         self._build_ui()
-        self._connect_navigation()
+
+        self.training_controller = TrainingController(self)
+
         self.show_section("training")
 
     def _build_ui(self):
@@ -119,7 +124,8 @@ class MainWindow(QMainWindow):
             button.setMinimumHeight(44)
             button.setCursor(Qt.CursorShape.PointingHandCursor)
             button.clicked.connect(
-                lambda checked=False, section=section_id: self.show_section(section)
+                lambda checked=False, section=section_id:
+                self.show_section(section)
             )
 
             layout.addWidget(button)
@@ -137,9 +143,6 @@ class MainWindow(QMainWindow):
         layout.addWidget(version_label)
 
         return sidebar
-
-    def _connect_navigation(self):
-        pass
 
     def show_section(self, section_id):
         sections = {
@@ -186,3 +189,7 @@ class MainWindow(QMainWindow):
                         color: #F1F3F4;
                     }
                 """)
+
+    def closeEvent(self, event):
+        self.training_controller.stop()
+        super().closeEvent(event)
