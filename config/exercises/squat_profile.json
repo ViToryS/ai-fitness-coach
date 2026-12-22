@@ -1,27 +1,35 @@
+
 {
-  "schema_version": "1.0",
-  "document_type": "exercise_profile",
+  "schema_version": "2.0",
+
   "profile": {
     "id": "squat",
-    "code": "squat",
     "name": "Приседание",
-    "description": "Профиль приседания с фазами движения, набором измерений и правилами контроля техники.",
-    "version": "0.1",
-    "status": "draft",
-    "built_in": true
+    "description": "Анализ техники выполнения приседаний",
+    "version": "1.0"
   },
-  "measurement_catalog": "metric_catalog.json",
+
   "pose_requirements": {
     "model": "mediapipe_pose",
     "person_count": 1,
     "phase_signal_metric": "knee_internal_angle_3d",
     "primary_coordinate_space": "pose_world_landmarks",
-    "required_landmarks_visibility_min": 0.5,
-    "note": "Профиль рассчитан на 3D-угол колена по pose_world_landmarks. Текущая версия PoseEstimator из тестового кода возвращает только pose_landmarks, поэтому этот JSON является целевой конфигурацией и не подключится к существующему анализатору без передачи world landmarks."
+    "required_landmarks_visibility_min": 0.5
   },
+
+  "readiness": {
+    "stable_pose_duration_sec": 1.2,
+    "initial_knee_angle_2d_deg": {
+      "min": 165,
+      "max": 180
+    },
+    "knee_angle_visibility_min": 0.5
+  },
+
   "viewpoint_policy": {
     "phase_sequence_is_viewpoint_independent": true,
     "recommended_viewpoint": "side",
+
     "viewpoints": {
       "front": {
         "phase_signal": {
@@ -31,14 +39,9 @@
             "right"
           ],
           "selection": "use_reliable_3d_angles"
-        },
-        "suitable_checks": [
-          "knee_alignment_inward_outward",
-          "leg_asymmetry",
-          "pelvis_tilt"
-        ],
-        "description": "Предпочтителен для оценки фронтального положения коленей и симметрии."
+        }
       },
+
       "side": {
         "phase_signal": {
           "metric": "knee_internal_angle_3d",
@@ -46,16 +49,10 @@
             "left",
             "right"
           ],
-          "selection": "most_visible_reliable_side",
-          "do_not_average_unreliable_sides": true
-        },
-        "suitable_checks": [
-          "squat_depth",
-          "torso_lean",
-          "heel_lift_candidate"
-        ],
-        "description": "Предпочтителен для оценки глубины и наклона корпуса; дальняя нога может перекрываться."
+          "selection": "most_visible_reliable_side"
+        }
       },
+
       "diagonal": {
         "phase_signal": {
           "metric": "knee_internal_angle_3d",
@@ -64,118 +61,51 @@
             "right"
           ],
           "selection": "most_visible_reliable_side_or_compare_both_if_reliable"
-        },
-        "suitable_checks": [
-          "knee_alignment_inward_outward",
-          "leg_asymmetry",
-          "torso_lean",
-          "heel_lift_candidate"
-        ],
-        "confidence_policy": "reduce_confidence_when_projection_or_visibility_is_weak",
-        "description": "Компромиссный ракурс; фронтальная и боковая геометрия смешиваются."
+        }
       }
-    },
-    "rule": "Ракурс выбирает доступные дополнительные проверки и надёжную сторону тела, но не меняет общую последовательность фаз."
+    }
   },
+
   "phases": [
     {
       "code": "READY",
       "name": "Исходное положение",
       "order": 1,
-      "kind": "movement_phase",
-      "description": "Устойчивая исходная стойка перед началом повторения.",
-      "entry_condition": {
-        "all": [
-          {
-            "type": "person_detected",
-            "value": true
-          },
-          {
-            "type": "required_landmarks_visible",
-            "visibility_min": 0.5
-          },
-          {
-            "type": "stable_pose_duration",
-            "duration_sec": 1.2
-          }
-        ],
-        "note": "Попадание в диапазон угла колена проверяется отдельным правилом READY и не является обязательным условием входа в фазу. Иначе нельзя было бы зарегистрировать некорректную исходную позицию."
-      },
-      "on_enter": [
-        "capture_initial_knee_angle",
-        "capture_initial_foot_position",
-        "validate_start_position"
-      ]
+      "kind": "movement_phase"
     },
     {
       "code": "DESCENT",
       "name": "Опускание",
       "order": 2,
-      "kind": "movement_phase",
-      "description": "Угол колена устойчиво уменьшается относительно исходного положения.",
-      "entry_condition": {
-        "type": "stable_metric_decrease",
-        "metric": "knee_internal_angle_3d",
-        "relative_to": "initial_knee_angle",
-        "hysteresis_required": true,
-        "numeric_rate_threshold": null,
-        "threshold_status": "requires_calibration"
-      },
-      "on_enter": [
-        "start_repetition_tracking",
-        "reset_repetition_minimum_angle"
-      ]
+      "kind": "movement_phase"
     },
     {
       "code": "BOTTOM",
       "name": "Нижняя точка",
       "order": 3,
-      "kind": "movement_phase",
-      "description": "Локальный минимум угла колена: сгибание перестало увеличиваться и движение начало разворачиваться вверх. Сам факт достижения этой фазы не означает, что глубина достаточная.",
-      "entry_condition": {
-        "type": "local_metric_minimum_and_trend_reversal",
-        "metric": "knee_internal_angle_3d",
-        "from_trend": "decreasing",
-        "to_trend": "increasing",
-        "hysteresis_required": true
-      },
-      "on_enter": [
-        "store_minimum_knee_angle",
-        "store_bottom_timestamp"
-      ]
+      "kind": "movement_phase"
     },
     {
       "code": "ASCENT",
       "name": "Подъём",
       "order": 4,
-      "kind": "movement_phase",
-      "description": "Угол колена устойчиво увеличивается от зарегистрированного минимума.",
-      "entry_condition": {
-        "type": "stable_metric_increase_from_minimum",
-        "metric": "knee_internal_angle_3d",
-        "hysteresis_required": true,
-        "numeric_rate_threshold": null,
-        "threshold_status": "requires_calibration"
-      },
-      "on_enter": [
-        "start_ascent_tracking"
-      ]
+      "kind": "movement_phase"
     }
   ],
+
   "technical_states": [
     {
       "code": "IDLE",
       "name": "Ожидание",
-      "kind": "technical_state",
-      "description": "Пользователь ещё не занял исходное положение. Не является фазой приседания."
+      "kind": "technical_state"
     },
     {
       "code": "NO_POSE",
       "name": "Поза не обнаружена",
-      "kind": "technical_state",
-      "description": "Недостаточно данных для надёжного анализа. Не является фазой приседания."
+      "kind": "technical_state"
     }
   ],
+
   "phase_transitions": [
     {
       "from": "IDLE",
@@ -185,280 +115,87 @@
     {
       "from": "READY",
       "to": "DESCENT",
-      "trigger": "stable_knee_angle_decrease",
-      "hysteresis_required": true,
-      "requires_valid_start_position": true,
-      "note": "До начала засчитываемого повторения пользователь должен принять допустимое исходное положение по активным правилам профиля."
+      "trigger": "stable_knee_angle_decrease"
     },
     {
       "from": "DESCENT",
       "to": "BOTTOM",
-      "trigger": "knee_angle_local_minimum_and_reversal",
-      "hysteresis_required": true
+      "trigger": "knee_angle_local_minimum_and_reversal"
     },
     {
       "from": "BOTTOM",
       "to": "ASCENT",
-      "trigger": "stable_knee_angle_increase_from_minimum",
-      "hysteresis_required": true
+      "trigger": "stable_knee_angle_increase_from_minimum"
     },
     {
       "from": "ASCENT",
       "to": "READY",
-      "trigger": "return_to_initial_knee_range_and_stable_extension",
-      "stable_duration_sec": null,
-      "stable_duration_status": "requires_calibration",
-      "emits": "RepCompleted_or_IncompleteRep"
+      "trigger": "return_to_initial_knee_range"
     },
     {
       "from": "ANY_MOVEMENT_PHASE",
       "to": "NO_POSE",
-      "trigger": "required_landmarks_unavailable_for_duration",
-      "duration_sec": 1.0
+      "trigger": "required_landmarks_unavailable_for_duration"
     },
     {
       "from": "NO_POSE",
       "to": "READY_OR_IDLE",
-      "trigger": "pose_and_required_landmarks_recovered",
-      "note": "После восстановления данных фаза определяется заново; нельзя считать потерю позы завершением повторения."
+      "trigger": "pose_and_required_landmarks_recovered"
     }
   ],
-  "rules": [
-    {
-      "id": "squat_start_position_knee",
-      "code": "incorrect_start_position",
-      "name": "Некорректное исходное положение",
-      "phase": "READY",
-      "metric": "knee_internal_angle_3d",
-      "condition": {
-        "operator": "outside_range",
-        "min": 165,
-        "max": 180,
-        "unit": "degree"
-      },
-      "result": {
-        "deviation_message": "Некорректное исходное положение",
-        "severity": "not_specified_in_source"
-      },
-      "enabled": true,
-      "source_status": "initial_project_rule"
-    },
-    {
-      "id": "squat_depth",
-      "code": "insufficient_depth",
-      "name": "Глубина приседания",
-      "phase": "BOTTOM",
-      "metric": "knee_internal_angle_3d",
-      "condition": {
-        "operator": "target_range",
-        "min": 70,
-        "max": 100,
-        "unit": "degree"
-      },
-      "violations": [
-        {
-          "operator": "greater_than",
-          "value": 100,
-          "code": "insufficient_depth",
-          "message": "Недостаточная глубина"
-        }
-      ],
-      "below_min_behavior": "not_defined_as_separate_error_in_source",
-      "enabled": true,
-      "source_status": "initial_project_rule"
-    },
-    {
-      "id": "squat_torso_lean_bottom",
-      "code": "excessive_torso_lean",
-      "name": "Наклон корпуса",
-      "phase": "BOTTOM",
-      "metric": "torso_inclination_sagittal_3d",
-      "condition": {
-        "operator": "target_range",
-        "min": 20,
-        "max": 50,
-        "unit": "degree"
-      },
-      "violations": [
-        {
-          "operator": "greater_than",
-          "value": 50,
-          "code": "excessive_torso_lean",
-          "message": "Чрезмерный наклон корпуса"
-        }
-      ],
-      "below_min_behavior": "not_defined_in_source",
-      "enabled": true,
-      "source_status": "initial_project_rule"
-    },
-    {
-      "id": "squat_torso_lean_ascent_review",
-      "code": "excessive_torso_lean",
-      "name": "Повторный контроль наклона корпуса при подъёме",
-      "phase": "ASCENT",
-      "metric": "torso_inclination_sagittal_3d",
-      "condition": {
-        "operator": "target_range",
-        "min": 20,
-        "max": 50,
-        "unit": "degree"
-      },
-      "violations": [
-        {
-          "operator": "greater_than",
-          "value": 50,
-          "code": "excessive_torso_lean",
-          "message": "Чрезмерный наклон корпуса"
-        }
-      ],
-      "enabled": false,
-      "source_status": "proposed_in_phase_document_not_listed_in_main_spec_table",
-      "note": "Отдельный документ по фазам предлагает повторно контролировать наклон корпуса при подъёме. В таблице исходной спецификации проверка закреплена только за нижней точкой. Оставлено выключенным до согласования."
-    }
-  ],
-  "candidate_checks": [
-    {
-      "code": "knee_alignment_inward_outward",
-      "name": "Отклонение коленей внутрь или наружу",
-      "suggested_phases": [
-        "DESCENT",
-        "BOTTOM",
-        "ASCENT"
-      ],
-      "preferred_viewpoints": [
-        "front",
-        "diagonal"
-      ],
-      "enabled": false,
-      "status": "requires_metric_definition_and_calibration",
-      "threshold": null
-    },
-    {
-      "code": "leg_asymmetry",
-      "name": "Асимметрия ног",
-      "suggested_phases": [
-        "DESCENT",
-        "BOTTOM",
-        "ASCENT"
-      ],
-      "preferred_viewpoints": [
-        "front",
-        "diagonal"
-      ],
-      "enabled": false,
-      "status": "requires_metric_definition_and_calibration",
-      "threshold": null
-    },
-    {
-      "code": "heel_lift_candidate",
-      "name": "Подъём пятки",
-      "suggested_phases": [
-        "DESCENT",
-        "BOTTOM",
-        "ASCENT"
-      ],
-      "preferred_viewpoints": [
-        "side",
-        "diagonal"
-      ],
-      "enabled": false,
-      "status": "requires_metric_definition_and_calibration",
-      "threshold": null
-    },
-    {
-      "code": "movement_tempo",
-      "name": "Темп опускания и подъёма",
-      "suggested_phases": [
-        "DESCENT",
-        "ASCENT"
-      ],
-      "preferred_viewpoints": [
-        "front",
-        "side",
-        "diagonal"
-      ],
-      "enabled": false,
-      "status": "requires_metric_definition_and_calibration",
-      "thresholds": {
-        "descent_duration_sec": null,
-        "ascent_duration_sec": null
-      }
-    }
-  ],
-  "rep_counting": {
-    "type": "cyclic_movement",
-    "required_phase_sequence": [
-      "READY",
-      "DESCENT",
-      "BOTTOM",
-      "ASCENT",
-      "READY"
-    ],
-    "completion_transition": {
-      "from": "ASCENT",
-      "to": "READY"
-    },
-    "amplitude": {
-      "metric": "knee_internal_angle_3d",
-      "calculation": "initial_angle_minus_minimum_angle",
-      "minimum_amplitude_degree": null,
-      "status": "requires_calibration"
-    },
-    "complete_event": "RepCompleted",
-    "incomplete_event": "IncompleteRep",
-    "count_incomplete_repetitions": false,
-    "note": "Порог минимальной амплитуды в исходных материалах упоминается, но его числовое значение не задано. Не подставлять произвольное значение."
-  },
-  "deviation_confirmation": {
-    "type": "continuous_out_of_range_duration",
-    "default_duration_sec": 0.3,
-    "min_duration_sec": 0.1,
-    "max_duration_sec": 1.0,
-    "reset_timer_when_metric_returns_to_range": true,
-    "note": "Отклонение регистрируется только если значение непрерывно остаётся вне допустимого диапазона дольше заданного времени."
-  },
-  "calibration": {
-  "status": "initial_values_from_recording_2026-12-09",
+
   "phase_detection": {
-    "start_drop_deg": 14.0,
-    "min_amplitude_deg": 35.0,
-    "turn_rise_deg": 6.0,
-    "ascent_rise_deg": 12.0,
-    "return_tolerance_deg": 10.0,
-    "min_rep_sec": 0.6,
-    "max_rep_sec": 15.0,
+    "median_window": 3,
+    "ema_tau_sec": 0.12,
+
     "baseline_window_sec": 3.0,
     "baseline_percentile": 80,
-    "ema_tau_sec": 0.12
+
+    "start_drop_deg": 14.0,
+    "start_confirm_sec": 0.12,
+    "cancel_drop_deg": 5.0,
+
+    "min_amplitude_deg": 35.0,
+
+    "turn_rise_deg": 6.0,
+    "hold_at_bottom_sec": 0.5,
+
+    "ascent_rise_deg": 12.0,
+    "ascent_force_rise_deg": 20.0,
+    "bottom_min_show_sec": 0.25,
+
+    "deeper_deg": 5.0,
+    "bounce_deg": 10.0,
+
+    "return_tolerance_deg": 10.0,
+    "return_confirm_sec": 0.12,
+
+    "min_rep_sec": 0.6,
+    "max_rep_sec": 15.0,
+
+    "lost_timeout": 1.0
   },
-  "error_display_hold_sec": 2.5
-  },
-  "tracking_quality": {
-    "minimum_landmark_visibility": 0.5,
-    "pause_analysis_if_required_points_missing_sec": 1.0,
-    "short_occlusion": {
-      "max_duration_sec": 0.5,
-      "behavior": "keep_last_valid_metric_and_do_not_register_deviation"
+
+  "depth_check": {
+    "enabled": true,
+    "id": "squat_depth",
+    "code": "insufficient_depth",
+    "name": "Недостаточная глубина",
+    "measurement_phase": "BOTTOM",
+    "evaluation_trigger": "ASCENT",
+    "metric": "knee_internal_angle_3d",
+    "unit": "degree",
+
+    "violation": {
+      "operator": "greater_than",
+      "value": 100
     },
-    "required_behavior": "Недостаточная видимость не должна интерпретироваться как ошибка техники."
+
+    "message": "Недостаточная глубина",
+    "display_hold_sec": 2.5
   },
-  "notes_and_limits": [
-    "Углы 165–180°, 70–100° и 20–50° являются начальными проектными диапазонами, а не универсальными медицинскими нормативами.",
-    "Внутренний угол колена: 180° соответствует почти полностью выпрямленной ноге; уменьшение значения соответствует увеличению сгибания.",
-    "Переход в BOTTOM означает локальный минимум угла и разворот движения, но не подтверждает достаточную глубину.",
-    "Сам по себе выход колена за носок не должен автоматически считаться ошибкой.",
-    "Округление поясницы не включено в автоматические проверки: надёжность такого определения по используемым 33 точкам отдельно не подтверждена.",
-    "Дополнительные критерии в candidate_checks не должны включаться в оценку качества, пока для них не определены измерения, пороги и проверка на размеченных видео."
-  ],
-  "source_documents": [
-    {
-      "name": "КП РПО – ПР3.2 Спецификация требований",
-      "version": "1.1",
-      "used_for": "Функциональные требования к упражнениям, диапазоны приседания, подсчёт повторений и подтверждение отклонений."
-    },
-    {
-      "name": "squat_phases_and_checks.docx",
-      "used_for": "Состав фаз, логика переходов, требования к 3D-углу и перечень дополнительных кандидатов на проверки."
-    }
-  ]
+
+  "tracking": {
+    "pose_loss_grace_sec": 1.0
+  }
 }

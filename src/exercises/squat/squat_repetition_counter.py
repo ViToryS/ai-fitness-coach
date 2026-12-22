@@ -1,24 +1,19 @@
+
 import time
 
 
 class SquatRepetitionCounter:
-    """Считает повторения по полному циклу фаз.
-
-    Повторение засчитывается, когда алгоритм фаз сообщил о завершении
-    (rep_completed=True: пройдены Опускание -> Нижняя точка -> Подъём ->
-    Исходное положение, амплитуда и длительность достаточны), а счётчик сам
-    видел эту последовательность. Для каждого повторения сохраняется запись
-    в self.repetitions (минимальный угол, амплитуда, длительность).
-    """
-
-    POSE_LOSS_GRACE = 1.0
+    """Считает повторения по полному циклу фаз."""
 
     WAITING = "waiting"
     DESCENT = "descent"
     BOTTOM = "bottom"
     ASCENT = "ascent"
 
-    def __init__(self):
+    def __init__(self, pose_loss_grace_sec=1.0):
+        self.pose_loss_grace_sec = float(
+            pose_loss_grace_sec
+        )
         self.reset()
 
     def reset(self):
@@ -29,7 +24,7 @@ class SquatRepetitionCounter:
     def reset_current(self):
         self._stage = self.WAITING
         self._lost_since = None
-        # поля оставлены для совместимости со скриптами диагностики
+
         self._return_since = None
         self._regression_since = None
         self._incomplete_return_since = None
@@ -42,20 +37,28 @@ class SquatRepetitionCounter:
         rep_completed: bool = False,
         rep_info: dict | None = None,
     ) -> int | None:
-        now = time.monotonic() if timestamp is None else timestamp
+        now = (
+            time.monotonic()
+            if timestamp is None
+            else timestamp
+        )
 
         if phase_code is None:
             if self._lost_since is None:
                 self._lost_since = now
-            elif now - self._lost_since > self.POSE_LOSS_GRACE:
+
+            elif (
+                now - self._lost_since
+                > self.pose_loss_grace_sec
+            ):
                 self.reset_current()
+
             return None
 
         self._lost_since = None
         phase_code = phase_code.upper()
 
         if phase_code == "DESCENT":
-            # новое опускание (в т.ч. после «подпрыгивания» в подъёме)
             self._stage = self.DESCENT
 
         elif phase_code == "BOTTOM":
@@ -67,14 +70,24 @@ class SquatRepetitionCounter:
                 self._stage = self.ASCENT
 
         elif phase_code == "READY":
-            completed = rep_completed and self._stage == self.ASCENT
+            completed = (
+                rep_completed
+                and self._stage == self.ASCENT
+            )
+
             self.reset_current()
 
             if completed:
                 self.count += 1
-                record = {"number": self.count}
+
+                record = {
+                    "number": self.count
+                }
+
                 record.update(rep_info or {})
+
                 self.repetitions.append(record)
+
                 return self.count
 
         return None

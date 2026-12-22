@@ -1,3 +1,4 @@
+
 import math
 import time
 
@@ -23,6 +24,7 @@ from src.exercises.squat.squat_repetition_counter import (
 from src.exercises.squat.squat_viewpoint_detector import (
     SquatViewpointDetector,
 )
+from src.exercises.squat.squat_profile import SquatProfile
 from src.infra.profile_repository import ProfileRepository
 from src.models.viewpoint import Viewpoint
 
@@ -33,50 +35,47 @@ class SquatSessionAnalyzer(FrameAnalyzer):
         self._clock = clock or time.monotonic
 
         repository = ProfileRepository()
-        profile = repository.load_exercise_profile("squat")
+
+        self.profile = SquatProfile(
+            repository.load_exercise_profile("squat")
+        )
+
         catalog = repository.load_metric_catalog()
 
-        ready_phase = next(
-            phase
-            for phase in profile["phases"]
-            if phase["code"] == "READY"
+        readiness = self.profile.readiness
+
+        self.required_duration = (
+            readiness["stable_pose_duration_sec"]
         )
 
-        self.required_duration = next(
-            condition["duration_sec"]
-            for condition in ready_phase["entry_condition"]["all"]
-            if condition["type"] == "stable_pose_duration"
-        )
-
-        start_rule = next(
-            rule
-            for rule in profile["rules"]
-            if rule["id"] == "squat_start_position_knee"
-        )
-
-        self.minimum_angle = start_rule["condition"]["min"]
-        self.maximum_angle = start_rule["condition"]["max"]
-
-        visibility = profile["pose_requirements"][
-            "required_landmarks_visibility_min"
+        initial_range = readiness[
+            "initial_knee_angle_2d_deg"
         ]
 
-        # 2D-угол: только для проверки исходного положения (165-180°)
+        self.minimum_angle = initial_range["min"]
+        self.maximum_angle = initial_range["max"]
+
         self.angle_calculator = KneeAngleCalculator(
-            visibility_threshold=visibility
+            visibility_threshold=readiness[
+                "knee_angle_visibility_min"
+            ]
         )
 
-        # 3D-угол по world landmarks: сигнал для фаз, счёта и глубины.
-        # Раньше фазы считались по 2D, а глубина по 3D - два разных сигнала.
-        # При виде спереди 2D-угол колена почти не меняется при приседании.
-        phase_signal_metric = profile["pose_requirements"][
+        pose_requirements = self.profile.pose_requirements
+
+        phase_signal_metric = pose_requirements[
             "phase_signal_metric"
         ]
+
         metric_definition = next(
             metric
             for metric in catalog["metrics"]
             if metric["code"] == phase_signal_metric
         )
+
+        visibility = pose_requirements[
+            "required_landmarks_visibility_min"
+        ]
 
         self._signal_calculators = {
             viewpoint_code: JointAngleCalculator(
@@ -84,15 +83,27 @@ class SquatSessionAnalyzer(FrameAnalyzer):
                 viewpoint_policy=viewpoint_config,
                 visibility_threshold=visibility,
             )
-            for viewpoint_code, viewpoint_config in profile[
-                "viewpoint_policy"
-            ]["viewpoints"].items()
+            for viewpoint_code, viewpoint_config in self.profile
+            .viewpoint_policy["viewpoints"].items()
         }
 
         self.viewpoint_detector = SquatViewpointDetector()
-        self.phase_detector = SquatPhaseDetector(clock=self._clock)
-        self.depth_analyzer = SquatDepthAnalyzer(clock=self._clock)
-        self.repetition_counter = SquatRepetitionCounter()
+
+        self.phase_detector = SquatPhaseDetector(
+            clock=self._clock,
+            config=self.profile.phase_detection,
+        )
+
+        self.depth_analyzer = SquatDepthAnalyzer(
+            clock=self._clock,
+            profile=self.profile,
+        )
+
+        self.repetition_counter = SquatRepetitionCounter(
+            pose_loss_grace_sec=self.profile.tracking[
+                "pose_loss_grace_sec"
+            ]
+        )
 
         self.world_landmarks = None
         self.viewpoint = Viewpoint.UNKNOWN
@@ -127,15 +138,11 @@ class SquatSessionAnalyzer(FrameAnalyzer):
 
             return events
 
-        # После принятия исходного положения ракурс фиксируется.
-        # Во время выполнения упражнения повторно его не определяем,
-        # чтобы изменение геометрии тела не сбрасывало тренировку.
         if self.is_ready:
             self._process_active_frame(
                 landmarks,
                 events,
             )
-
             return events
 
         viewpoint_result = self.viewpoint_detector.update(
@@ -171,7 +178,6 @@ class SquatSessionAnalyzer(FrameAnalyzer):
                 "waiting",
                 0,
             )
-
             return events
 
         angle = self.angle_calculator.calculate(landmarks)
@@ -187,7 +193,6 @@ class SquatSessionAnalyzer(FrameAnalyzer):
                 "waiting",
                 0,
             )
-
             return events
 
         if not self.minimum_angle <= angle <= self.maximum_angle:
@@ -200,7 +205,6 @@ class SquatSessionAnalyzer(FrameAnalyzer):
                 "waiting",
                 0,
             )
-
             return events
 
         now = self._clock()
@@ -209,6 +213,7 @@ class SquatSessionAnalyzer(FrameAnalyzer):
             self.ready_since = now
 
         elapsed = now - self.ready_since
+
         remaining = max(
             0,
             math.ceil(self.required_duration - elapsed),
@@ -223,7 +228,6 @@ class SquatSessionAnalyzer(FrameAnalyzer):
                 "waiting",
                 remaining,
             )
-
             return events
 
         self.is_ready = True
@@ -244,7 +248,6 @@ class SquatSessionAnalyzer(FrameAnalyzer):
         return events
 
     def _knee_signal(self):
-        """Угол колена (3D) для фаз/счёта/глубины или None."""
         if self.world_landmarks is None:
             return None
 
@@ -267,6 +270,7 @@ class SquatSessionAnalyzer(FrameAnalyzer):
             if landmarks is not None
             else None
         )
+
         self.last_signal_angle = angle
 
         phase = self.phase_detector.update_angle(angle)
@@ -310,10 +314,7 @@ class SquatSessionAnalyzer(FrameAnalyzer):
 
         if phase != self.last_phase:
             self.last_phase = phase
-
-            events.append(
-                PhaseChanged(phase=phase)
-            )
+            events.append(PhaseChanged(phase=phase))
 
         events.extend(
             self.depth_analyzer.update(
@@ -353,7 +354,6 @@ class SquatSessionAnalyzer(FrameAnalyzer):
     def reset(self):
         self.viewpoint_detector.reset()
         self.phase_detector.reset()
-
         self.repetition_counter.reset()
 
         self.viewpoint = Viewpoint.UNKNOWN
