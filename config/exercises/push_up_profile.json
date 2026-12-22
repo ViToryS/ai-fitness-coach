@@ -1,10 +1,11 @@
+
 {
   "schema_version": "1.0",
   "profile": {
     "id": "push_up",
     "name": "Отжимания",
     "description": "Анализ фаз и техники выполнения отжиманий",
-    "version": "1.0"
+    "version": "1.1"
   },
   "pose_requirements": {
     "model": "mediapipe_pose",
@@ -12,6 +13,14 @@
     "phase_signal_metric": "elbow_internal_angle_3d",
     "primary_coordinate_space": "pose_world_landmarks",
     "required_landmarks_visibility_min": 0.6
+  },
+  "readiness": {
+    "stable_pose_duration_sec": 0.8,
+    "elbow_angle_min_deg": 150.0,
+    "body_line_min_deg": 155.0,
+    "body_axis_vertical_ratio_max": 0.45,
+    "elbow_angle_range_max_deg": 12.0,
+    "required_landmark_visibility_min": 0.6
   },
   "viewpoint_policy": {
     "recommended_viewpoint": "side",
@@ -30,31 +39,55 @@
     }
   },
   "phases": [
-    {"code": "READY", "name": "Исходное положение", "order": 1, "kind": "movement_phase"},
-    {"code": "DESCENT", "name": "Опускание", "order": 2, "kind": "movement_phase"},
-    {"code": "BOTTOM", "name": "Нижняя точка", "order": 3, "kind": "movement_phase"},
-    {"code": "ASCENT", "name": "Подъём", "order": 4, "kind": "movement_phase"}
+    {
+      "code": "READY",
+      "name": "Исходное положение",
+      "order": 1,
+      "kind": "movement_phase"
+    },
+    {
+      "code": "DESCENT",
+      "name": "Опускание",
+      "order": 2,
+      "kind": "movement_phase"
+    },
+    {
+      "code": "BOTTOM",
+      "name": "Нижняя точка",
+      "order": 3,
+      "kind": "movement_phase"
+    },
+    {
+      "code": "ASCENT",
+      "name": "Подъём",
+      "order": 4,
+      "kind": "movement_phase"
+    }
   ],
   "phase_detection": {
-    "median_window": 3,
-    "ema_tau_sec": 0.12,
-    "baseline_window_sec": 2.0,
-    "baseline_percentile": 80,
-    "start_drop_deg": 12.0,
-    "start_confirm_sec": 0.15,
+    "median_window": 5,
+    "ema_tau_sec": 0.18,
+    "baseline_window_sec": 2.2,
+    "baseline_percentile": 85,
+    "baseline_stability_deg": 12.0,
+    "start_drop_deg": 14.0,
+    "start_confirm_sec": 0.22,
+    "cancel_drop_deg": 5.0,
     "min_amplitude_deg": 25.0,
-    "turn_rise_deg": 6.0,
-    "hold_at_bottom_sec": 0.45,
-    "ascent_rise_deg": 10.0,
-    "bottom_min_show_sec": 0.18,
+    "bottom_angle_max_deg": 145.0,
+    "turn_rise_deg": 8.0,
+    "hold_at_bottom_sec": 0.55,
+    "ascent_rise_deg": 11.0,
+    "bottom_min_show_sec": 0.2,
     "deeper_deg": 5.0,
     "bounce_deg": 10.0,
-    "return_tolerance_deg": 25.0,
+    "return_tolerance_deg": 16.0,
     "return_confirm_sec": 0.25,
-    "min_rep_sec": 0.6,
+    "min_rep_sec": 0.7,
     "max_rep_sec": 15.0,
     "lost_timeout": 1.0,
-    "ready_min_angle_deg": 145.0
+    "ready_min_angle_deg": 150.0,
+    "invalid_posture_abort_sec": 0.45
   },
   "technique_checks": [
     {
@@ -68,11 +101,22 @@
       "measurement_phase": "READY",
       "evaluation_trigger": "READY",
       "evaluation_mode": "single",
-      "evaluation_reset_phases": ["DESCENT"],
-      "clear_immediately_phases": [],
-      "hold_clear_phases": [],
-      "viewpoints": ["side"],
-      "violation": {"operator": "less_than", "value": 160.0},
+      "evaluation_reset_phases": [
+        "DESCENT"
+      ],
+      "clear_immediately_phases": [
+        "DESCENT"
+      ],
+      "hold_clear_phases": [
+        "READY"
+      ],
+      "viewpoints": [
+        "side"
+      ],
+      "violation": {
+        "operator": "less_than",
+        "value": 160.0
+      },
       "message": "Неполное выпрямление рук",
       "display_hold_sec": 2.5
     },
@@ -87,11 +131,22 @@
       "measurement_phase": "BOTTOM",
       "evaluation_trigger": "ASCENT",
       "evaluation_mode": "single",
-      "evaluation_reset_phases": ["DESCENT"],
-      "clear_immediately_phases": [],
-      "hold_clear_phases": [],
-      "viewpoints": ["side"],
-      "violation": {"operator": "greater_than", "value": 100.0},
+      "evaluation_reset_phases": [
+        "DESCENT"
+      ],
+      "clear_immediately_phases": [
+        "DESCENT"
+      ],
+      "hold_clear_phases": [
+        "READY"
+      ],
+      "viewpoints": [
+        "side"
+      ],
+      "violation": {
+        "operator": "greater_than",
+        "value": 100.0
+      },
       "message": "Недостаточная глубина",
       "display_hold_sec": 2.5
     },
@@ -104,13 +159,29 @@
       "metric": "body_line_angle_2d",
       "unit": "degree",
       "evaluation_mode": "continuous",
-      "evaluation_phases": ["DESCENT", "BOTTOM", "ASCENT"],
-      "evaluation_reset_phases": ["READY"],
+      "evaluation_phases": [
+        "DESCENT",
+        "BOTTOM",
+        "ASCENT"
+      ],
+      "evaluation_reset_phases": [
+        "READY"
+      ],
       "clear_immediately_phases": [],
-      "hold_clear_phases": ["READY"],
-      "viewpoints": ["side"],
-      "violation": {"operator": "less_than", "value": 165.0},
-      "recovery": {"operator": "greater_than_or_equal", "value": 170.0},
+      "hold_clear_phases": [
+        "READY"
+      ],
+      "viewpoints": [
+        "side"
+      ],
+      "violation": {
+        "operator": "less_than",
+        "value": 165.0
+      },
+      "recovery": {
+        "operator": "greater_than_or_equal",
+        "value": 170.0
+      },
       "confirmation_sec": 0.3,
       "display_hold_sec": 2.5,
       "message": "Провисание или поднятый таз"
@@ -124,19 +195,35 @@
       "metric": "elbow_flare_angle_2d",
       "unit": "degree",
       "evaluation_mode": "continuous",
-      "evaluation_phases": ["DESCENT", "BOTTOM"],
-      "evaluation_reset_phases": ["READY"],
+      "evaluation_phases": [
+        "DESCENT",
+        "BOTTOM"
+      ],
+      "evaluation_reset_phases": [
+        "READY"
+      ],
       "clear_immediately_phases": [],
-      "hold_clear_phases": ["READY"],
-      "viewpoints": ["front", "diagonal"],
-      "violation": {"operator": "greater_than", "value": 60.0},
-      "recovery": {"operator": "less_than_or_equal", "value": 55.0},
+      "hold_clear_phases": [
+        "READY"
+      ],
+      "viewpoints": [
+        "front",
+        "diagonal"
+      ],
+      "violation": {
+        "operator": "greater_than",
+        "value": 60.0
+      },
+      "recovery": {
+        "operator": "less_than_or_equal",
+        "value": 55.0
+      },
       "confirmation_sec": 0.3,
       "display_hold_sec": 2.5,
       "message": "Слишком широко разведены локти",
       "calibration": {
         "status": "provisional",
-        "note": "Ориентир умеренного разведения около 45 градусов; порог 60 градусов — начальная инженерная настройка для 2D-проекции. Диагональный ракурс менее надёжен, чем передний."
+        "note": "Порог требует проверки на размеченных видео. Диагональный ракурс менее надёжен, чем передний."
       }
     }
   ],

@@ -4,18 +4,16 @@ import numpy as np
 
 
 class ElbowAngleCalculator:
-    """Вычисляет угол локтя по 3D world landmarks.
-
-    Если world landmarks недоступны, допускается резервный 2D-расчёт
-    только для бокового ракурса. Для фазы выбирается наиболее видимая
-    рука: усреднение двух рук в боковой проекции может искажать угол.
-    """
+    """Вычисляет угол локтя по 3D world landmarks или боковой 2D-проекции."""
 
     LEFT = (11, 13, 15)
     RIGHT = (12, 14, 16)
 
     def __init__(self, visibility_threshold: float = 0.6):
         self.visibility_threshold = float(visibility_threshold)
+        self.last_side = None
+        self.selected_side = None
+        self.locked_side = None
 
     def calculate(
         self,
@@ -23,10 +21,13 @@ class ElbowAngleCalculator:
         viewpoint=None,
         world_landmarks=None,
     ) -> float | None:
+        self.last_side = None
+
         if world_landmarks is not None:
             angle = self._calculate_from_points(
                 world_landmarks,
                 use_3d=True,
+                preferred_side=self.locked_side,
             )
             if angle is not None:
                 return angle
@@ -36,11 +37,26 @@ class ElbowAngleCalculator:
             return self._calculate_from_points(
                 landmarks,
                 use_3d=False,
+                preferred_side=self.locked_side,
             )
 
         return None
 
-    def _calculate_from_points(self, landmarks, use_3d: bool):
+    def lock_selection(self):
+        if self.last_side is not None:
+            self.locked_side = self.last_side
+
+    def reset_selection(self):
+        self.last_side = None
+        self.selected_side = None
+        self.locked_side = None
+
+    def _calculate_from_points(
+        self,
+        landmarks,
+        use_3d: bool,
+        preferred_side=None,
+    ) -> float | None:
         if landmarks is None:
             return None
 
@@ -49,10 +65,17 @@ class ElbowAngleCalculator:
             return None
 
         coordinate_count = 3 if use_3d else 2
+        side_indices = (
+            ("left", self.LEFT),
+            ("right", self.RIGHT),
+        )
         candidates = []
 
-        for side_indices in (self.LEFT, self.RIGHT):
-            joints = points[list(side_indices)]
+        for side_name, indices in side_indices:
+            if preferred_side is not None and side_name != preferred_side:
+                continue
+
+            joints = points[list(indices)]
             if not np.all(np.isfinite(joints[:, :4])):
                 continue
 
@@ -66,12 +89,19 @@ class ElbowAngleCalculator:
                 joints[2, :coordinate_count],
             )
             if angle is not None:
-                candidates.append((angle, visibility))
+                candidates.append((angle, visibility, side_name))
 
         if not candidates:
             return None
 
-        return float(max(candidates, key=lambda item: item[1])[0])
+        angle, _, side_name = max(
+            candidates,
+            key=lambda item: item[1],
+        )
+
+        self.selected_side = side_name
+        self.last_side = side_name
+        return float(angle)
 
     @staticmethod
     def _viewpoint_name(viewpoint) -> str:

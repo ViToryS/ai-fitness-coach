@@ -21,8 +21,11 @@ class PushUpPhaseDetector(PhaseDetector):
     def algorithm(self):
         return self._algorithm
 
-    def update_angle(self, angle):
-        phase = self._algorithm.update(angle)
+    def update_angle(self, angle, posture_valid=True):
+        phase = self._algorithm.update(
+            angle,
+            posture_valid=posture_valid,
+        )
         if phase == PushUpPhaseAlgorithm.NO_POSE:
             return None
         return self.PHASES.get(phase)
