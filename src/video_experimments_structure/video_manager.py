@@ -1,6 +1,8 @@
 
-import time
+import platform
 import threading
+import time
+import traceback
 from pathlib import Path
 from typing import Optional
 
@@ -10,40 +12,45 @@ from PySide6.QtCore import QThread, Signal
 
 from src.core.pose_estimator import PoseEstimator
 from src.core.skeleton_visualizer import draw_skeleton
-from src.core.phase_detector import SquatPhaseDetector
+from src.exercises.base.analysis_event import (
+    PhaseChanged,
+    SessionStatusChanged,
+    ViewpointChanged,
+    TechniqueErrorDetected,
+    TechniqueErrorCleared,
+)
+from src.exercises.base.exercise import Exercise
 from src.exercises.squat.squat_exercise import SquatExercise
-from src.models.viewpoint import Viewpoint
 
 
 class PoseWorker(QThread):
+    frame_ready = Signal(np.ndarray)
     error_occurred = Signal(str)
     phase_ready = Signal(str)
     viewpoint_ready = Signal(str, int)
+    session_status_ready = Signal(str, str, int)
+    technique_error_ready = Signal(str, str, float, str, str)
+    technique_error_cleared = Signal(str)
 
-    def __init__(self):
+    def __init__(self, exercise: Exercise):
         super().__init__()
 
+        self.exercise = exercise
         self._condition = threading.Condition()
         self._latest_frame = None
+        self._latest_timestamp_ms = None
         self._running = True
+        self.error_message = None
 
-        self._latest_landmarks = None
-        self._last_detection_time = 0.0
-
-    def submit_frame(self, frame: np.ndarray):
+    def submit_frame(
+        self,
+        frame: np.ndarray,
+        timestamp_ms: int,
+    ):
         with self._condition:
             self._latest_frame = frame.copy()
+            self._latest_timestamp_ms = timestamp_ms
             self._condition.notify()
-
-    def get_latest_landmarks(self):
-        with self._condition:
-            if self._latest_landmarks is None:
-                return None, 0.0
-
-            return (
-                self._latest_landmarks.copy(),
-                self._last_detection_time
-            )
 
     def stop(self):
         with self._condition:
@@ -51,73 +58,120 @@ class PoseWorker(QThread):
             self._latest_frame = None
             self._condition.notify_all()
 
-        self.wait()
+        if self.isRunning():
+            self.wait()
 
     def run(self):
         pose = None
 
         try:
+            pose = PoseEstimator(
+                smoothing_alpha=0.8,
+                visibility_threshold=self.exercise.landmark_hold_threshold,
+            )
+            analyzer = self.exercise.create_analyzer()
 
-            pose = PoseEstimator()
-            phase_detector = SquatPhaseDetector()
             last_phase = None
-
-            viewpoint_detector = SquatExercise().create_viewpoint_detector()
-            last_viewpoint = Viewpoint.UNKNOWN
-            viewpoint_count = 0
 
             while True:
                 with self._condition:
-                    while self._running and self._latest_frame is None:
+                    while (
+                        self._running
+                        and self._latest_frame is None
+                    ):
                         self._condition.wait()
 
                     if not self._running:
                         break
 
                     frame = self._latest_frame
+                    timestamp_ms = self._latest_timestamp_ms
+
                     self._latest_frame = None
-                landmarks = pose.process_frame(frame)
+                    self._latest_timestamp_ms = None
+
+                landmarks = pose.process_frame(
+                    frame,
+                    timestamp_ms,
+                )
+
+                analyzer.set_world_landmarks(
+                    pose.get_world_landmarks()
+                )
+
+                events = analyzer.update(
+                    landmarks,
+                    frame.shape,
+                )
 
                 if landmarks is None:
-                    viewpoint_detector.reset()
-                    last_viewpoint = Viewpoint.UNKNOWN
+                    phase_name = "Поза не обнаружена"
 
-                phase = phase_detector.update(landmarks)
+                    if phase_name != last_phase:
+                        self.phase_ready.emit(phase_name)
+                        last_phase = phase_name
 
-                if landmarks is not None:
-                    viewpoint_result = viewpoint_detector.update(
-                        landmarks,
-                        frame.shape
-                    )
+                for event in events:
+                    if isinstance(event, PhaseChanged):
+                        phase_name = event.phase.name
 
-                    if (
-                            viewpoint_result.viewpoint != Viewpoint.UNKNOWN
-                            and viewpoint_result.viewpoint != last_viewpoint
-                    ):
-                        viewpoint_count += 1
-                        last_viewpoint = viewpoint_result.viewpoint
+                        if phase_name != last_phase:
+                            self.phase_ready.emit(phase_name)
+                            last_phase = phase_name
 
+                    elif isinstance(event, ViewpointChanged):
                         self.viewpoint_ready.emit(
-                            last_viewpoint.value,
-                            viewpoint_count
+                            event.viewpoint.value,
+                            event.count,
                         )
 
-                if phase != last_phase:
+                    elif isinstance(event, SessionStatusChanged):
+                        self.session_status_ready.emit(
+                            event.message,
+                            event.state,
+                            event.countdown,
+                        )
 
-                    self.phase_ready.emit(phase)
-                    last_phase = phase
+                    elif isinstance(event, TechniqueErrorDetected):
+                        self.technique_error_ready.emit(
+                            event.code,
+                            event.message,
+                            event.value,
+                            event.unit,
+                            event.viewpoint,
+                        )
+
+                    elif isinstance(event, TechniqueErrorCleared):
+                        self.technique_error_cleared.emit(
+                            event.code,
+                        )
 
                 if landmarks is not None:
-                    with self._condition:
-                        self._latest_landmarks = landmarks.copy()
-                        self._last_detection_time = time.monotonic()
+                    frame = draw_skeleton(
+                        frame,
+                        landmarks,
+                        visibility_threshold=0.6,
+                    )
+
+                self.frame_ready.emit(frame)
 
         except Exception as exc:
-            self.error_occurred.emit(str(exc))
+            self.error_message = (
+                f"Ошибка обработки позы: {exc}\n"
+                f"{traceback.format_exc()}"
+            )
+
+            traceback.print_exc()
+            self.error_occurred.emit(self.error_message)
 
         finally:
             if pose is not None:
                 pose.close()
+
+            with self._condition:
+                self._running = False
+                self._latest_frame = None
+                self._condition.notify_all()
 
 
 class VideoManager(QThread):
@@ -125,12 +179,36 @@ class VideoManager(QThread):
     error_occurred = Signal(str)
     phase_ready = Signal(str)
     viewpoint_ready = Signal(str, int)
-    LANDMARK_TIMEOUT = 0.3
+    session_status_ready = Signal(str, str, int)
+    technique_error_ready = Signal(str, str, float, str, str)
+    technique_error_cleared = Signal(str)
 
-    def __init__(self, video_path: str | Path):
+    CAMERA_STARTUP_DELAY = 1.0
+    CAMERA_STARTUP_ATTEMPTS = 10
+    CAMERA_ERROR_LIMIT = 30
+
+    def __init__(
+        self,
+        video_path: Optional[str | Path] = None,
+        source_mode: str = "video",
+        camera_index: int = 0,
+        exercise: Optional[Exercise] = None,
+    ):
         super().__init__()
 
-        self.video_path = Path(video_path)
+        if source_mode not in ("video", "camera"):
+            raise ValueError(
+                "Источник должен быть 'video' или 'camera'."
+            )
+
+        self.source_mode = source_mode
+        self.video_path = (
+            Path(video_path)
+            if video_path is not None
+            else None
+        )
+        self.camera_index = camera_index
+        self.exercise = exercise or SquatExercise()
 
         self.cap: Optional[cv2.VideoCapture] = None
         self.pose_worker: Optional[PoseWorker] = None
@@ -139,40 +217,104 @@ class VideoManager(QThread):
         self._play_event = threading.Event()
         self._play_event.set()
 
+    def _open_capture(self) -> cv2.VideoCapture:
+        if self.source_mode == "camera":
+            backend = (
+                cv2.CAP_DSHOW
+                if platform.system() == "Windows"
+                else cv2.CAP_ANY
+            )
+
+            capture = cv2.VideoCapture(
+                self.camera_index,
+                backend,
+            )
+            capture.set(cv2.CAP_PROP_BUFFERSIZE, 1)
+
+            if not capture.isOpened():
+                capture.release()
+                raise RuntimeError(
+                    f"Не удалось открыть камеру {self.camera_index}."
+                )
+
+            time.sleep(self.CAMERA_STARTUP_DELAY)
+
+            for _ in range(self.CAMERA_STARTUP_ATTEMPTS):
+                ret, frame = capture.read()
+
+                if (
+                    ret
+                    and frame is not None
+                    and float(np.mean(frame)) > 5.0
+                ):
+                    return capture
+
+                time.sleep(0.1)
+
+            capture.release()
+            raise RuntimeError(
+                "Камера открылась, но не передаёт изображение. "
+                "Возможно, она занята другим приложением."
+            )
+
+        if self.video_path is None:
+            raise RuntimeError("Не выбран видеофайл.")
+
+        capture = cv2.VideoCapture(str(self.video_path))
+
+        if not capture.isOpened():
+            capture.release()
+            raise RuntimeError(
+                f"Не удалось открыть видео: {self.video_path}"
+            )
+
+        return capture
+
     def run(self):
         self._running = True
 
         try:
-            self.cap = cv2.VideoCapture(str(self.video_path))
+            self.cap = self._open_capture()
 
-            if not self.cap.isOpened():
-                raise RuntimeError(
-                    f"Не удалось открыть видео: {self.video_path}"
-                )
+            fps = 30.0
+            if self.source_mode == "video":
+                fps = self.cap.get(cv2.CAP_PROP_FPS)
 
-            fps = self.cap.get(cv2.CAP_PROP_FPS)
-
-            if not np.isfinite(fps) or fps <= 0:
-                fps = 30.0
+                if not np.isfinite(fps) or fps <= 0:
+                    fps = 30.0
 
             frame_delay = 1.0 / fps
             next_frame_time = time.monotonic()
+            frame_index = 0
+            consecutive_camera_errors = 0
 
-            self.pose_worker = PoseWorker()
+            self.pose_worker = PoseWorker(self.exercise)
+
+            self.pose_worker.frame_ready.connect(
+                self.frame_ready
+            )
             self.pose_worker.phase_ready.connect(
                 self.forward_phase
             )
             self.pose_worker.viewpoint_ready.connect(
                 self.forward_viewpoint
             )
-
             self.pose_worker.error_occurred.connect(
                 self.error_occurred.emit
             )
+            self.pose_worker.session_status_ready.connect(
+                self.forward_session_status
+            )
+            self.pose_worker.technique_error_ready.connect(
+                self.technique_error_ready
+            )
+            self.pose_worker.technique_error_cleared.connect(
+                self.technique_error_cleared
+            )
+
             self.pose_worker.start()
 
             while self._running:
-
                 if not self._play_event.is_set():
                     while (
                         self._running
@@ -185,49 +327,80 @@ class VideoManager(QThread):
                 if not self._running:
                     break
 
-                ret, frame = self.cap.read()
-
-                if not ret:
-                    break
-
-                self.pose_worker.submit_frame(frame)
-
-                landmarks, detection_time = (
-                    self.pose_worker.get_latest_landmarks()
-                )
-
                 if (
-                    landmarks is not None
-                    and time.monotonic() - detection_time
-                    <= self.LANDMARK_TIMEOUT
+                    self.pose_worker is not None
+                    and not self.pose_worker.isRunning()
                 ):
-                    frame = draw_skeleton(
-                        frame,
-                        landmarks,
-                        visibility_threshold=self.pose_worker_visibility_threshold
+                    error = self.pose_worker.error_message
+
+                    if error:
+                        raise RuntimeError(error)
+
+                    raise RuntimeError(
+                        "Обработчик позы завершился без сообщения "
+                        "об исключении. Проверьте логи."
                     )
 
-                self.frame_ready.emit(frame)
+                ret, frame = self.cap.read()
 
-                next_frame_time += frame_delay
-
-                while self._running and self._play_event.is_set():
-                    remaining = next_frame_time - time.monotonic()
-
-                    if remaining <= 0:
+                if self.source_mode == "video":
+                    if not ret or frame is None:
                         break
 
-                    time.sleep(min(remaining, 0.005))
+                    timestamp_ms = max(
+                        1,
+                        int(round(frame_index * 1000.0 / fps)),
+                    )
+                    frame_index += 1
+                else:
+                    if not ret or frame is None:
+                        consecutive_camera_errors += 1
+
+                        if (
+                            consecutive_camera_errors
+                            > self.CAMERA_ERROR_LIMIT
+                        ):
+                            raise RuntimeError(
+                                "Потерян видеопоток с камеры. "
+                                "Проверьте подключение устройства."
+                            )
+
+                        time.sleep(0.01)
+                        continue
+
+                    consecutive_camera_errors = 0
+                    timestamp_ms = (
+                        time.monotonic_ns() // 1_000_000
+                    )
+
+                self.pose_worker.submit_frame(
+                    frame,
+                    timestamp_ms,
+                )
+
+                if self.source_mode == "video":
+                    next_frame_time += frame_delay
+
+                    while (
+                        self._running
+                        and self._play_event.is_set()
+                    ):
+                        remaining = (
+                            next_frame_time - time.monotonic()
+                        )
+
+                        if remaining <= 0:
+                            break
+
+                        time.sleep(min(remaining, 0.005))
+                else:
+                    time.sleep(0.001)
 
         except Exception as exc:
             self.error_occurred.emit(str(exc))
 
         finally:
             self._cleanup()
-
-    @property
-    def pose_worker_visibility_threshold(self):
-        return 0.6
 
     def pause(self):
         self._play_event.clear()
@@ -238,7 +411,9 @@ class VideoManager(QThread):
     def stop(self):
         self._running = False
         self._play_event.set()
-        self.wait()
+
+        if self.isRunning():
+            self.wait()
 
     def _cleanup(self):
         self._running = False
@@ -251,8 +426,24 @@ class VideoManager(QThread):
             self.cap.release()
             self.cap = None
 
-    def forward_phase(self, phase):
+    def forward_phase(self, phase: str):
         self.phase_ready.emit(phase)
 
-    def forward_viewpoint(self, viewpoint, count):
+    def forward_session_status(
+        self,
+        message: str,
+        state: str,
+        countdown: int,
+    ):
+        self.session_status_ready.emit(
+            message,
+            state,
+            countdown,
+        )
+
+    def forward_viewpoint(
+        self,
+        viewpoint: str,
+        count: int,
+    ):
         self.viewpoint_ready.emit(viewpoint, count)

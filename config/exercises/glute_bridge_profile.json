@@ -1,0 +1,119 @@
+{
+  "schema_version": "1.0",
+  "profile": {
+    "id": "glute_bridge",
+    "name": "Ягодичный мостик",
+    "description": "Анализ техники выполнения ягодичного мостика",
+    "version": "1.0"
+  },
+  "viewpoint_policy": {
+    "recommended_viewpoint": "side",
+    "side_width_ratio_max": 0.45,
+    "front_width_ratio_min": 0.9
+  },
+  "readiness": {
+    "stable_pose_duration_sec": 1.2,
+    "angle_range_max_deg": 10.0,
+    "torso_tilt_max_deg": 25.0,
+    "knee_angle_min_deg": 40.0,
+    "knee_angle_max_deg": 135.0,
+    "hip_angle_min_deg": 85.0,
+    "hip_angle_max_deg": 155.0
+  },
+  "geometry": {
+    "visibility_min": 0.5,
+    "movement_torso_tilt_max_deg": 60.0
+  },
+  "phase_detection": {
+    "median_window": 3,
+    "ema_tau_sec": 0.12,
+    "baseline_window_sec": 3.0,
+    "baseline_percentile": 80,
+    "start_drop_deg": 8.0,
+    "start_confirm_sec": 0.15,
+    "cancel_drop_deg": 3.0,
+    "min_amplitude_deg": 15.0,
+    "turn_rise_deg": 4.0,
+    "hold_at_bottom_sec": 0.6,
+    "ascent_rise_deg": 7.0,
+    "ascent_force_rise_deg": 14.0,
+    "bottom_min_show_sec": 0.25,
+    "deeper_deg": 3.0,
+    "bounce_deg": 7.0,
+    "return_tolerance_deg": 10.0,
+    "return_confirm_sec": 0.15,
+    "min_rep_sec": 0.8,
+    "max_rep_sec": 20.0,
+    "lost_timeout": 1.0
+  },
+  "technique_checks": [
+    {
+      "enabled": true,
+      "id": "bridge_insufficient_lift",
+      "code": "bridge_insufficient_lift",
+      "name": "Недостаточный подъём таза",
+      "measurement": "rep_max_hip_angle",
+      "unit": "degree",
+      "measurement_phase": "TOP",
+      "evaluation_trigger": "LOWER",
+      "evaluation_mode": "single",
+      "evaluation_reset_phases": [
+        "LIFT",
+        "READY"
+      ],
+      "clear_immediately_phases": [
+        "LIFT"
+      ],
+      "hold_clear_phases": [
+        "READY"
+      ],
+      "viewpoints": [
+        "side"
+      ],
+      "violation": {
+        "operator": "less_than",
+        "value": 160
+      },
+      "message": "Недостаточный подъём таза",
+      "display_hold_sec": 2.5
+    },
+    {
+      "enabled": true,
+      "id": "bridge_lumbar_overextension",
+      "code": "bridge_lumbar_overextension",
+      "name": "Чрезмерный прогиб в пояснице",
+      "measurement": "hip_overextension_deg",
+      "unit": "degree",
+      "evaluation_mode": "continuous",
+      "evaluation_phases": [
+        "LIFT",
+        "TOP"
+      ],
+      "evaluation_reset_phases": [
+        "READY"
+      ],
+      "clear_immediately_phases": [],
+      "hold_clear_phases": [
+        "READY"
+      ],
+      "viewpoints": [
+        "side"
+      ],
+      "violation": {
+        "operator": "greater_than",
+        "value": 10.0
+      },
+      "recovery": {
+        "operator": "less_than_or_equal",
+        "value": 6.0
+      },
+      "confirmation_sec": 0.3,
+      "display_hold_sec": 2.5,
+      "message": "Чрезмерный прогиб в пояснице"
+    }
+  ],
+  "tracking": {
+    "pose_loss_grace_sec": 1.0,
+    "viewpoint_reset_after_loss_sec": 3.0
+  }
+}
