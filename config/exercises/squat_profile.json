@@ -1,3 +1,4 @@
+
 {
   "schema_version": "2.0",
 
@@ -239,9 +240,7 @@
       ],
 
       "viewpoints": [
-        "front",
-        "diagonal",
-        "side"
+        "front"
       ],
 
       "violation": {
