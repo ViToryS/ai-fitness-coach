@@ -1,4 +1,3 @@
-
 from pathlib import Path
 
 from PySide6.QtCore import QObject
@@ -30,7 +29,7 @@ class TrainingController(QObject):
 
         self.available_camera_indices = set()
         self.is_paused = False
-        self.active_error_code = None
+        self.active_errors = {}
         self.current_phase = None
         self.has_error = False
 
@@ -225,7 +224,7 @@ class TrainingController(QObject):
 
         exercise = exercise_factory()
 
-        self.active_error_code = None
+        self.active_errors.clear()
         self.current_phase = None
         self.has_error = False
         self.is_paused = False
@@ -347,11 +346,16 @@ class TrainingController(QObject):
 
         self._update_start_availability()
 
+    def _refresh_phase_display(self):
+        if self.active_errors:
+            messages = list(self.active_errors.values())
+            self.view.set_phase("; ".join(messages))
+        elif self.current_phase is not None:
+            self.view.set_phase(self.current_phase)
+
     def _on_phase(self, phase):
         self.current_phase = phase
-
-        if self.active_error_code is None:
-            self.view.set_phase(phase)
+        self._refresh_phase_display()
 
         self.view.add_diagnostic_message(
             f"Фаза: {phase}"
@@ -365,7 +369,9 @@ class TrainingController(QObject):
             )
             return
 
-        if self.active_error_code is None:
+        if self.active_errors:
+            self._refresh_phase_display()
+        else:
             self.view.set_phase(message)
 
         self.view.set_status(message)
@@ -384,8 +390,8 @@ class TrainingController(QObject):
         unit,
         viewpoint
     ):
-        self.active_error_code = code
-        self.view.set_phase(message)
+        self.active_errors[code] = message
+        self._refresh_phase_display()
 
         self.view.add_diagnostic_message(
             f"Ошибка техники: {message}. "
@@ -394,16 +400,14 @@ class TrainingController(QObject):
         )
 
     def _on_technique_error_cleared(self, code):
-        if self.active_error_code != code:
+        if code not in self.active_errors:
             return
 
-        self.active_error_code = None
-
-        if self.current_phase is not None:
-            self.view.set_phase(self.current_phase)
+        self.active_errors.pop(code, None)
+        self._refresh_phase_display()
 
         self.view.add_diagnostic_message(
-            "Отклонение устранено."
+            f"Отклонение устранено: {code}."
         )
 
     def _on_error(self, message):

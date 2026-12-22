@@ -1,4 +1,3 @@
-
 import math
 import time
 
@@ -13,6 +12,9 @@ from src.exercises.squat.phase.joint_angle_calculator import (
 )
 from src.exercises.squat.phase.knee_angle_calculator import (
     KneeAngleCalculator,
+)
+from src.exercises.squat.phase.knee_medial_displacement_calculator import (
+    KneeMedialDisplacementCalculator,
 )
 from src.exercises.base.technique.technique_analyzer import (
     TechniqueAnalyzer,
@@ -77,6 +79,15 @@ class SquatSessionAnalyzer(FrameAnalyzer):
             "required_landmarks_visibility_min"
         ]
 
+        self.knee_medial_displacement_calculator = (
+            KneeMedialDisplacementCalculator(
+                visibility_threshold=max(
+                    float(visibility),
+                    0.6,
+                ),
+            )
+        )
+
         self._signal_calculators = {
             viewpoint_code: JointAngleCalculator(
                 metric_definition=metric_definition,
@@ -135,6 +146,7 @@ class SquatSessionAnalyzer(FrameAnalyzer):
                 self.viewpoint_detector.reset()
                 self.viewpoint = Viewpoint.UNKNOWN
                 self.ready_since = None
+                self.knee_medial_displacement_calculator.reset()
 
             return events
 
@@ -184,6 +196,7 @@ class SquatSessionAnalyzer(FrameAnalyzer):
 
         if angle is None:
             self.ready_since = None
+            self.knee_medial_displacement_calculator.reset()
 
             self._emit_status(
                 events,
@@ -197,6 +210,7 @@ class SquatSessionAnalyzer(FrameAnalyzer):
 
         if not self.minimum_angle <= angle <= self.maximum_angle:
             self.ready_since = None
+            self.knee_medial_displacement_calculator.reset()
 
             self._emit_status(
                 events,
@@ -211,6 +225,13 @@ class SquatSessionAnalyzer(FrameAnalyzer):
 
         if self.ready_since is None:
             self.ready_since = now
+            self.knee_medial_displacement_calculator.reset()
+
+        # Сбор индивидуальной исходной геометрии выполняется только
+        # во время устойчивого принятия исходной стойки.
+        self.knee_medial_displacement_calculator.collect_baseline(
+            self.world_landmarks
+        )
 
         elapsed = now - self.ready_since
 
@@ -230,6 +251,7 @@ class SquatSessionAnalyzer(FrameAnalyzer):
             )
             return events
 
+        self.knee_medial_displacement_calculator.finalize_baseline()
         self.is_ready = True
 
         self._emit_status(
@@ -309,27 +331,45 @@ class SquatSessionAnalyzer(FrameAnalyzer):
                 )
             )
 
-        if phase is None:
-            return
+        measurements = {
+            "rep_min_angle": algorithm.rep_min_raw,
+        }
 
-        if phase != self.last_phase:
+        knee_shift_percent = (
+            self.knee_medial_displacement_calculator.calculate(
+                self.world_landmarks
+            )
+            if landmarks is not None
+            else None
+        )
+
+        if knee_shift_percent is not None:
+            measurements["knee_medial_shift_percent"] = (
+                knee_shift_percent
+            )
+
+        if phase is not None and phase != self.last_phase:
             self.last_phase = phase
             events.append(PhaseChanged(phase=phase))
 
+        # Анализатор вызывается и при phase_code=None: непрерывные проверки
+        # должны сбросить активное предупреждение при потере фазы/позы.
         events.extend(
             self.technique_analyzer.update(
                 phase_code=phase_code,
                 viewpoint=self.viewpoint,
-                measurements={
-                    "rep_min_angle": algorithm.rep_min_raw,
-                },
+                measurements=measurements,
             )
         )
+
+        if phase is None:
+            return
 
     def _reset_readiness(self):
         self.ready_since = None
         self.is_ready = False
         self.last_status = None
+        self.knee_medial_displacement_calculator.reset()
 
     def _emit_status(
         self,

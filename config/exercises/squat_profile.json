@@ -1,4 +1,3 @@
-
 {
   "schema_version": "2.0",
 
@@ -189,6 +188,7 @@
 
       "measurement_phase": "BOTTOM",
       "evaluation_trigger": "ASCENT",
+      "evaluation_mode": "single",
 
       "evaluation_reset_phases": [
         "DESCENT",
@@ -210,6 +210,58 @@
 
       "message": "Недостаточная глубина",
       "display_hold_sec": 2.5
+    },
+    {
+      "enabled": true,
+      "id": "squat_knee_medial_displacement",
+      "code": "knee_valgus",
+      "name": "Колени заваливаются внутрь",
+
+      "measurement": "knee_medial_shift_percent",
+      "metric": "knee_medial_displacement_ratio_3d",
+      "unit": "%",
+
+      "measurement_phase": "DYNAMIC",
+      "evaluation_mode": "continuous",
+      "evaluation_phases": [
+        "DESCENT",
+        "ASCENT"
+      ],
+
+      "evaluation_reset_phases": [
+        "READY"
+      ],
+
+      "clear_immediately_phases": [],
+
+      "hold_clear_phases": [
+        "READY"
+      ],
+
+      "viewpoints": [
+        "front",
+        "diagonal",
+        "side"
+      ],
+
+      "violation": {
+        "operator": "greater_than",
+        "value": 8.0
+      },
+
+      "recovery": {
+        "operator": "less_than_or_equal",
+        "value": 5.0
+      },
+
+      "confirmation_sec": 0.3,
+      "display_hold_sec": 2.5,
+      "message": "Колени заваливаются внутрь",
+
+      "calibration": {
+        "status": "provisional",
+        "note": "Порог 8% длины голени является начальной инженерной настройкой. Его необходимо проверить и откалибровать на размеченных видео. Передний ракурс основной, диагональный менее надёжен, боковой экспериментальный."
+      }
     }
   ],
 

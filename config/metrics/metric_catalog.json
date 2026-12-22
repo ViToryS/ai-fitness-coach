@@ -79,6 +79,49 @@
         "requires_all_points": true,
         "preferred_viewpoints": ["side"]
       }
+    },
+    {
+      "code": "knee_medial_displacement_ratio_3d",
+      "name": "Относительное медиальное смещение колена",
+      "category": "joint_alignment",
+      "unit": "percent",
+      "description": "Изменение медиальной составляющей вектора голень относительно голеностопа. Поперечная ось строится по тазу (или плечам при недостаточной видимости таза) и проецируется перпендикулярно продольной оси стопы. Значение нормируется на длину голени и сравнивается с индивидуальной исходной стойкой. Это скрининговый показатель положения колена, а не точный клинический угол вальгуса.",
+      "coordinate_space": "pose_world_landmarks",
+      "calculation": {
+        "algorithm_id": "knee_medial_displacement_ratio_3d",
+        "normalization": "shank_length",
+        "reference": "stable_ready_pose",
+        "positive_direction": "medial",
+        "foot_axis": "heel_to_foot_index",
+        "body_lateral_axis": "left_hip_to_right_hip"
+      },
+      "landmark_sets": {
+        "left": {
+          "hip": 23,
+          "knee": 25,
+          "ankle": 27,
+          "heel": 29,
+          "foot_index": 31
+        },
+        "right": {
+          "hip": 24,
+          "knee": 26,
+          "ankle": 28,
+          "heel": 30,
+          "foot_index": 32
+        }
+      },
+      "reliability": {
+        "required_landmark_visibility_min": 0.6,
+        "requires_all_points_per_side": true,
+        "preferred_viewpoints": ["front"],
+        "supported_viewpoints": ["front", "diagonal", "side"],
+        "viewpoint_note": "Передний ракурс основной. Диагональный менее надёжен. Боковой режим экспериментальный и требует отдельной проверки на видео."
+      },
+      "calibration": {
+        "required": true,
+        "threshold_status": "provisional"
+      }
     }
   ],
   "landmark_reference": {
