@@ -39,7 +39,7 @@ class SquatProfile:
             "technical_states",
             "phase_transitions",
             "phase_detection",
-            "depth_check",
+            "technique_checks",
             "tracking",
         }
 
@@ -100,23 +100,18 @@ class SquatProfile:
                 "max_rep_sec должен быть больше min_rep_sec"
             )
 
-        depth = self.data["depth_check"]
+        checks = self.data["technique_checks"]
 
-        if depth["violation"]["operator"] != "greater_than":
+        if not isinstance(checks, list):
             raise ValueError(
-                "Для текущей проверки глубины поддерживается "
-                "оператор greater_than"
+                "technique_checks должен быть списком"
             )
 
-        if depth["violation"]["value"] <= 0:
-            raise ValueError(
-                "Порог глубины должен быть больше нуля"
-            )
-
-        if depth["display_hold_sec"] < 0:
-            raise ValueError(
-                "display_hold_sec не может быть отрицательным"
-            )
+        for check in checks:
+            if not isinstance(check, dict):
+                raise ValueError(
+                    "Каждая проверка техники должна быть объектом"
+                )
 
         viewpoints = self.data["viewpoint_policy"]["viewpoints"]
 
@@ -164,8 +159,8 @@ class SquatProfile:
         return self.data["phase_detection"]
 
     @property
-    def depth_check(self) -> dict:
-        return self.data["depth_check"]
+    def technique_checks(self) -> list[dict]:
+        return self.data["technique_checks"]
 
     @property
     def tracking(self) -> dict:

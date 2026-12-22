@@ -176,24 +176,42 @@
     "lost_timeout": 1.0
   },
 
-  "depth_check": {
-    "enabled": true,
-    "id": "squat_depth",
-    "code": "insufficient_depth",
-    "name": "Недостаточная глубина",
-    "measurement_phase": "BOTTOM",
-    "evaluation_trigger": "ASCENT",
-    "metric": "knee_internal_angle_3d",
-    "unit": "degree",
+  "technique_checks": [
+    {
+      "enabled": true,
+      "id": "squat_depth",
+      "code": "insufficient_depth",
+      "name": "Недостаточная глубина",
 
-    "violation": {
-      "operator": "greater_than",
-      "value": 100
-    },
+      "measurement": "rep_min_angle",
+      "metric": "knee_internal_angle_3d",
+      "unit": "degree",
 
-    "message": "Недостаточная глубина",
-    "display_hold_sec": 2.5
-  },
+      "measurement_phase": "BOTTOM",
+      "evaluation_trigger": "ASCENT",
+
+      "evaluation_reset_phases": [
+        "DESCENT",
+        "READY"
+      ],
+
+      "clear_immediately_phases": [
+        "DESCENT"
+      ],
+
+      "hold_clear_phases": [
+        "READY"
+      ],
+
+      "violation": {
+        "operator": "greater_than",
+        "value": 100
+      },
+
+      "message": "Недостаточная глубина",
+      "display_hold_sec": 2.5
+    }
+  ],
 
   "tracking": {
     "pose_loss_grace_sec": 1.0

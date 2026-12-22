@@ -14,8 +14,8 @@ from src.exercises.squat.phase.joint_angle_calculator import (
 from src.exercises.squat.phase.knee_angle_calculator import (
     KneeAngleCalculator,
 )
-from src.exercises.squat.squat_depth_analyzer import (
-    SquatDepthAnalyzer,
+from src.exercises.base.technique.technique_analyzer import (
+    TechniqueAnalyzer,
 )
 from src.exercises.squat.squat_phase_detector import SquatPhaseDetector
 from src.exercises.squat.squat_repetition_counter import (
@@ -94,9 +94,9 @@ class SquatSessionAnalyzer(FrameAnalyzer):
             config=self.profile.phase_detection,
         )
 
-        self.depth_analyzer = SquatDepthAnalyzer(
+        self.technique_analyzer = TechniqueAnalyzer(
+            rules=self.profile.technique_checks,
             clock=self._clock,
-            profile=self.profile,
         )
 
         self.repetition_counter = SquatRepetitionCounter(
@@ -161,7 +161,7 @@ class SquatSessionAnalyzer(FrameAnalyzer):
                 self.phase_detector.reset()
                 self.repetition_counter.reset_current()
 
-                events.extend(self.depth_analyzer.reset())
+                events.extend(self.technique_analyzer.reset())
                 self.last_phase = None
 
                 events.append(
@@ -317,10 +317,12 @@ class SquatSessionAnalyzer(FrameAnalyzer):
             events.append(PhaseChanged(phase=phase))
 
         events.extend(
-            self.depth_analyzer.update(
+            self.technique_analyzer.update(
                 phase_code=phase_code,
                 viewpoint=self.viewpoint,
-                rep_min_angle=algorithm.rep_min_raw,
+                measurements={
+                    "rep_min_angle": algorithm.rep_min_raw,
+                },
             )
         )
 
@@ -362,6 +364,6 @@ class SquatSessionAnalyzer(FrameAnalyzer):
         self._reset_readiness()
         self.last_phase = None
 
-        self.depth_analyzer.reset()
+        self.technique_analyzer.reset()
         self.world_landmarks = None
         self.last_signal_angle = None
