@@ -7,6 +7,9 @@ from src.exercises.base.analysis_event import (
     ViewpointChanged,
 )
 from src.exercises.base.frame_analyzer import FrameAnalyzer
+from src.exercises.squat.phase.heel_lift_calculator import (
+    HeelLiftCalculator,
+)
 from src.exercises.squat.phase.joint_angle_calculator import (
     JointAngleCalculator,
 )
@@ -100,6 +103,22 @@ class SquatSessionAnalyzer(FrameAnalyzer):
                 "torso_inclination_sagittal_3d."
             )
 
+        heel_lift_metric_definition = next(
+            (
+                metric
+                for metric in catalog["metrics"]
+                if metric["code"]
+                == "heel_lift_relative_to_ready_2d"
+            ),
+            None,
+        )
+
+        if heel_lift_metric_definition is None:
+            raise ValueError(
+                "В каталоге метрик отсутствует "
+                "heel_lift_relative_to_ready_2d."
+            )
+
         self.torso_inclination_calculator = (
             TorsoInclinationCalculator(
                 metric_definition=torso_metric_definition,
@@ -114,6 +133,25 @@ class SquatSessionAnalyzer(FrameAnalyzer):
                     0.6,
                 ),
             )
+        )
+
+        self.heel_lift_calculator = HeelLiftCalculator(
+            visibility_threshold=max(
+                float(visibility),
+                float(
+                    heel_lift_metric_definition[
+                        "reliability"
+                    ][
+                        "required_landmark_visibility_min"
+                    ]
+                ),
+            ),
+            min_baseline_samples=heel_lift_metric_definition[
+                "calibration"
+            ]["min_baseline_samples"],
+            max_baseline_samples=heel_lift_metric_definition[
+                "calibration"
+            ]["max_baseline_samples"],
         )
 
         self._signal_calculators = {
@@ -176,6 +214,7 @@ class SquatSessionAnalyzer(FrameAnalyzer):
                 self._process_active_frame(
                     None,
                     events,
+                    frame_shape,
                 )
             else:
                 self.viewpoint_detector.reset()
@@ -183,6 +222,7 @@ class SquatSessionAnalyzer(FrameAnalyzer):
                 self.ready_since = None
                 self._ready_phase_since = None
                 self.knee_medial_displacement_calculator.reset()
+                self.heel_lift_calculator.reset()
 
             return events
 
@@ -190,6 +230,7 @@ class SquatSessionAnalyzer(FrameAnalyzer):
             phase_code = self._process_active_frame(
                 landmarks,
                 events,
+                frame_shape,
             )
 
             self._check_viewpoint_during_ready(
@@ -241,6 +282,7 @@ class SquatSessionAnalyzer(FrameAnalyzer):
         if angle is None:
             self.ready_since = None
             self.knee_medial_displacement_calculator.reset()
+            self.heel_lift_calculator.reset()
 
             self._emit_status(
                 events,
@@ -255,6 +297,7 @@ class SquatSessionAnalyzer(FrameAnalyzer):
         if not self.minimum_angle <= angle <= self.maximum_angle:
             self.ready_since = None
             self.knee_medial_displacement_calculator.reset()
+            self.heel_lift_calculator.reset()
 
             self._emit_status(
                 events,
@@ -270,12 +313,20 @@ class SquatSessionAnalyzer(FrameAnalyzer):
         if self.ready_since is None:
             self.ready_since = now
             self.knee_medial_displacement_calculator.reset()
+            self.heel_lift_calculator.reset()
 
         # Сбор индивидуальной исходной геометрии выполняется только
         # во время устойчивого принятия исходной стойки.
         self.knee_medial_displacement_calculator.collect_baseline(
             self.world_landmarks
         )
+
+        # Подъём пятки калибруется только в боковом ракурсе.
+        if self.viewpoint == Viewpoint.SIDE:
+            self.heel_lift_calculator.collect_baseline(
+                landmarks,
+                frame_shape,
+            )
 
         elapsed = now - self.ready_since
 
@@ -296,6 +347,10 @@ class SquatSessionAnalyzer(FrameAnalyzer):
             return events
 
         self.knee_medial_displacement_calculator.finalize_baseline()
+
+        if self.viewpoint == Viewpoint.SIDE:
+            self.heel_lift_calculator.finalize_baseline()
+
         self.is_ready = True
 
         self._emit_status(
@@ -309,6 +364,7 @@ class SquatSessionAnalyzer(FrameAnalyzer):
         phase_code = self._process_active_frame(
             landmarks,
             events,
+            frame_shape,
         )
 
         self._check_viewpoint_during_ready(
@@ -410,6 +466,7 @@ class SquatSessionAnalyzer(FrameAnalyzer):
         self,
         landmarks,
         events,
+        frame_shape=None,
     ):
         angle = (
             self._knee_signal()
@@ -494,6 +551,25 @@ class SquatSessionAnalyzer(FrameAnalyzer):
                 torso_inclination
             )
 
+        # Подъём пятки оценивается только по боковой проекции.
+        heel_lift_percent = None
+
+        if (
+            landmarks is not None
+            and self.viewpoint == Viewpoint.SIDE
+        ):
+            heel_lift_percent = (
+                self.heel_lift_calculator.calculate(
+                    landmarks,
+                    frame_shape,
+                )
+            )
+
+        if heel_lift_percent is not None:
+            measurements["heel_lift_percent"] = (
+                heel_lift_percent
+            )
+
         if phase is not None and phase != self.last_phase:
             self.last_phase = phase
             events.append(PhaseChanged(phase=phase))
@@ -516,6 +592,7 @@ class SquatSessionAnalyzer(FrameAnalyzer):
         self.is_ready = False
         self.last_status = None
         self.knee_medial_displacement_calculator.reset()
+        self.heel_lift_calculator.reset()
 
     def _emit_status(
         self,

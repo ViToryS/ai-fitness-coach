@@ -310,6 +310,58 @@
         "status": "provisional",
         "note": "Порог более 50 градусов соответствует начальному диапазону проекта. Боковой ракурс является основным. Диагональный ракурс используется дополнительно и требует проверки на размеченных видео. Передний ракурс не используется."
       }
+    },
+    {
+      "enabled": true,
+      "id": "squat_heel_lift",
+      "code": "heel_lift",
+      "name": "Отрыв пяток",
+
+      "measurement": "heel_lift_percent",
+      "metric": "heel_lift_relative_to_ready_2d",
+      "unit": "%",
+
+      "evaluation_mode": "continuous",
+      "evaluation_phases": [
+        "DESCENT",
+        "BOTTOM",
+        "ASCENT"
+      ],
+
+      "evaluation_reset_phases": [
+        "READY"
+      ],
+
+      "clear_immediately_phases": [],
+
+      "hold_clear_phases": [
+        "READY"
+      ],
+
+      "viewpoints": [
+        "side"
+      ],
+
+      "violation": {
+        "operator": "greater_than",
+        "value": 10.0
+      },
+
+      "recovery": {
+        "operator": "less_than_or_equal",
+        "value": 6.0
+      },
+
+      "confirmation_sec": 0.3,
+      "display_hold_sec": 2.5,
+      "message": "Отрыв пяток",
+
+      "calibration": {
+        "status": "provisional",
+        "reference": "stable_ready_pose",
+        "normalization": "foot_length",
+        "note": "Начальный порог 10% длины стопы. Значение требует проверки и калибровки на размеченных видео. Используется только боковой ракурс."
+      }
     }
   ],
 
