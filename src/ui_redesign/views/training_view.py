@@ -36,6 +36,8 @@ class TrainingView(QWidget):
         self.exercise_combo.addItem("Приседания", "squat")
         self.exercise_combo.addItem("Отжимания", "push_up")
         self.exercise_combo.addItem("Планка на предплечьях", "plank")
+        self.exercise_combo.addItem("Выпады", "lunge")
+        self.exercise_combo.addItem("Ягодичный мостик", "glute_bridge")
         self.exercise_combo.currentIndexChanged.connect(self._on_exercise_changed)
 
         self.camera_combo = QComboBox()

@@ -27,6 +27,7 @@ class PushUpSessionAnalyzer(FrameAnalyzer):
 
     VIEWPOINT_RECHECK_AFTER_SEC = 3.0
     MIN_VIEWPOINT_RECHECK_CONFIDENCE = 0.8
+    TOP_ANGLE_SETTLE_SEC = 0.4
 
     def __init__(self, clock=None):
         self._clock = clock or time.monotonic
@@ -85,8 +86,8 @@ class PushUpSessionAnalyzer(FrameAnalyzer):
         self._ready_angles = deque()
         self._is_ready = False
         self._ready_phase_since = None
-        self._viewpoint_recheck_used = False
-        self._last_completed_top_angle = None
+        self._top_peak_angle = None
+        self._rep_completed_at = None
 
     def set_world_landmarks(self, landmarks) -> None:
         self.world_landmarks = (
@@ -153,6 +154,9 @@ class PushUpSessionAnalyzer(FrameAnalyzer):
                 "waiting",
                 0,
             )
+
+        elif not self._is_ready:
+            self._update_viewpoint_before_ready(landmarks, frame_shape, events)
 
         elbow_angle = self.elbow_angle_calculator.calculate(
             landmarks,
@@ -256,9 +260,17 @@ class PushUpSessionAnalyzer(FrameAnalyzer):
                 algorithm.rep_min_angle
             )
 
+        if phase_code in ("ASCENT", "READY"):
+            self._top_peak_angle = max(
+                self._top_peak_angle or 0.0, float(elbow_angle)
+            )
+        else:
+            self._top_peak_angle = None
+            self._rep_completed_at = None
+
         if algorithm.rep_finished:
             self.repetition_count += 1
-            self._last_completed_top_angle = float(elbow_angle)
+            self._rep_completed_at = now
             events.append(
                 SessionStatusChanged(
                     message=f"Повторения: {self.repetition_count}",
@@ -267,12 +279,14 @@ class PushUpSessionAnalyzer(FrameAnalyzer):
                 )
             )
         elif algorithm.rep_aborted:
-            self._last_completed_top_angle = None
+            self._rep_completed_at = None
 
-        if phase_code == "READY" and self._last_completed_top_angle is not None:
-            measurements["top_elbow_angle_deg"] = (
-                self._last_completed_top_angle
-            )
+        if (
+            phase_code == "READY"
+            and self._rep_completed_at is not None
+            and now - self._rep_completed_at >= self.TOP_ANGLE_SETTLE_SEC
+        ):
+            measurements["top_elbow_angle_deg"] = self._top_peak_angle
 
         if self.viewpoint == Viewpoint.SIDE:
             measured_body_line = self.body_line_calculator.calculate(
@@ -312,6 +326,23 @@ class PushUpSessionAnalyzer(FrameAnalyzer):
         )
 
         return events
+
+    def _update_viewpoint_before_ready(self, landmarks, frame_shape, events):
+        result = self.viewpoint_detector.update(landmarks, frame_shape)
+
+        if result.viewpoint in (Viewpoint.UNKNOWN, self.viewpoint):
+            return
+
+        self.viewpoint = result.viewpoint
+        self.viewpoint_count += 1
+        self._reset_readiness()
+        self.elbow_angle_calculator.reset_selection()
+        events.append(
+            ViewpointChanged(
+                viewpoint=self.viewpoint,
+                count=self.viewpoint_count,
+            )
+        )
 
     def _is_ready_posture(self, landmarks, frame_shape, elbow_angle):
         """Проверяет упор лёжа только во время первоначальной калибровки."""
@@ -440,10 +471,6 @@ class PushUpSessionAnalyzer(FrameAnalyzer):
         events,
         now,
     ):
-        """Один раз уточняет ракурс после устойчивого принятия READY."""
-        if self._viewpoint_recheck_used:
-            return
-
         if phase_code != "READY":
             self._ready_phase_since = None
             self.viewpoint_detector.reset()
@@ -465,8 +492,6 @@ class PushUpSessionAnalyzer(FrameAnalyzer):
         ):
             return
 
-        self._viewpoint_recheck_used = True
-
         if result.viewpoint == self.viewpoint:
             return
 
@@ -480,7 +505,8 @@ class PushUpSessionAnalyzer(FrameAnalyzer):
         events.extend(self.technique_analyzer.reset())
 
         self.last_phase = None
-        self._last_completed_top_angle = None
+        self._top_peak_angle = None
+        self._rep_completed_at = None
         self._ready_phase_since = None
 
         events.append(
@@ -511,9 +537,9 @@ class PushUpSessionAnalyzer(FrameAnalyzer):
         self.phase_detector.reset()
         self.elbow_angle_calculator.reset_selection()
         self.last_phase = None
-        self._last_completed_top_angle = None
+        self._top_peak_angle = None
+        self._rep_completed_at = None
         self._lost_since = None
-        self._viewpoint_recheck_used = False
         self.last_status = None
         return self.technique_analyzer.reset()
 
@@ -545,8 +571,8 @@ class PushUpSessionAnalyzer(FrameAnalyzer):
         self.repetition_count = 0
         self._lost_since = None
         self._tracking_reset_after_loss = False
-        self._viewpoint_recheck_used = False
-        self._last_completed_top_angle = None
+        self._top_peak_angle = None
+        self._rep_completed_at = None
 
         self.elbow_angle_calculator.reset_selection()
         self._reset_readiness()

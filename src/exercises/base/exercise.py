@@ -32,6 +32,10 @@ class Exercise(ABC):
         """Список поддерживаемых ракурсов."""
         pass
 
+    @property
+    def landmark_hold_threshold(self) -> float:
+        return 0.6
+
     @abstractmethod
     def create_analyzer(self) -> ExerciseAnalyzer:
         """Создаёт анализатор конкретного упражнения."""

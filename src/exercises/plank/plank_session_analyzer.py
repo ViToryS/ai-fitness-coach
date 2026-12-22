@@ -117,10 +117,11 @@ class PlankSessionAnalyzer(FrameAnalyzer):
             world_landmarks=self.world_landmarks,
             preferred_side=self.selected_side,
         )
-        if metrics is not None and self.selected_side is None:
-            self.selected_side = metrics["side"]
-
         phase_code = self.phase_algorithm.update(metrics)
+        if phase_code != PlankPhaseAlgorithm.HOLD:
+            self.selected_side = None
+        elif metrics is not None and self.selected_side is None:
+            self.selected_side = metrics["side"]
         previous_phase = self.last_phase
         self._append_phase_event(events, phase_code)
 
@@ -154,11 +155,19 @@ class PlankSessionAnalyzer(FrameAnalyzer):
         return events
 
     def _update_viewpoint(self, landmarks, frame_shape, events):
-        if self.viewpoint != Viewpoint.UNKNOWN:
+        if (
+            self.viewpoint != Viewpoint.UNKNOWN
+            and self.last_phase == PlankPhaseAlgorithm.HOLD
+        ):
             return
 
         result = self.viewpoint_detector.update(landmarks, frame_shape)
+        if result.viewpoint == self.viewpoint != Viewpoint.UNKNOWN:
+            return
+
         if result.viewpoint == Viewpoint.UNKNOWN:
+            if self.viewpoint != Viewpoint.UNKNOWN:
+                return
             self._emit_status(
                 events,
                 "Определяю ракурс. Покажите плечи, таз и ноги полностью.",
@@ -169,6 +178,7 @@ class PlankSessionAnalyzer(FrameAnalyzer):
 
         self.viewpoint = result.viewpoint
         self.viewpoint_count += 1
+        self._front_guidance_sent = False
         events.append(
             ViewpointChanged(
                 viewpoint=self.viewpoint,

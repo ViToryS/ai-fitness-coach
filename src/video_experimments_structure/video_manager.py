@@ -65,7 +65,10 @@ class PoseWorker(QThread):
         pose = None
 
         try:
-            pose = PoseEstimator(smoothing_alpha=0.8)
+            pose = PoseEstimator(
+                smoothing_alpha=0.8,
+                visibility_threshold=self.exercise.landmark_hold_threshold,
+            )
             analyzer = self.exercise.create_analyzer()
 
             last_phase = None

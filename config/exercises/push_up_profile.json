@@ -81,7 +81,7 @@
     "bottom_min_show_sec": 0.2,
     "deeper_deg": 5.0,
     "bounce_deg": 10.0,
-    "return_tolerance_deg": 16.0,
+    "return_tolerance_deg": 28.0,
     "return_confirm_sec": 0.25,
     "min_rep_sec": 0.7,
     "max_rep_sec": 15.0,

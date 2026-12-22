@@ -1,0 +1,179 @@
+{
+  "schema_version": "1.0",
+  "profile": {
+    "id": "lunge",
+    "name": "Выпады",
+    "description": "Анализ техники выполнения выпадов",
+    "version": "1.0"
+  },
+  "readiness": {
+    "stable_pose_duration_sec": 1.2,
+    "angle_range_max_deg": 12.0,
+    "knee_angle_min_deg": 150.0,
+    "torso_lean_max_deg": 25.0
+  },
+  "geometry": {
+    "leg_visibility_min": 0.35,
+    "split_ratio_min": 0.8,
+    "front_leg_depth_gap_m": 0.15,
+    "split_knee_angle_max_deg": 155.0
+  },
+  "phase_detection": {
+    "median_window": 3,
+    "ema_tau_sec": 0.12,
+    "baseline_window_sec": 3.0,
+    "baseline_percentile": 80,
+    "start_drop_deg": 16.0,
+    "start_confirm_sec": 0.12,
+    "cancel_drop_deg": 6.0,
+    "min_amplitude_deg": 40.0,
+    "turn_rise_deg": 6.0,
+    "hold_at_bottom_sec": 0.5,
+    "ascent_rise_deg": 12.0,
+    "ascent_force_rise_deg": 20.0,
+    "bottom_min_show_sec": 0.25,
+    "deeper_deg": 5.0,
+    "bounce_deg": 25.0,
+    "return_tolerance_deg": 25.0,
+    "return_confirm_sec": 0.12,
+    "min_rep_sec": 0.8,
+    "max_rep_sec": 15.0,
+    "lost_timeout": 1.0
+  },
+  "technique_checks": [
+    {
+      "enabled": true,
+      "id": "lunge_front_depth",
+      "code": "lunge_front_depth",
+      "name": "Недостаточная глубина передней ноги",
+      "measurement": "front_knee_min_angle",
+      "unit": "degree",
+      "measurement_phase": "BOTTOM",
+      "evaluation_trigger": "ASCENT",
+      "evaluation_mode": "single",
+      "evaluation_reset_phases": [
+        "DESCENT",
+        "READY"
+      ],
+      "clear_immediately_phases": [
+        "DESCENT"
+      ],
+      "hold_clear_phases": [
+        "READY"
+      ],
+      "viewpoints": [
+        "side"
+      ],
+      "violation": {
+        "operator": "greater_than",
+        "value": 105
+      },
+      "message": "Недостаточная глубина передней ноги",
+      "display_hold_sec": 2.5
+    },
+    {
+      "enabled": true,
+      "id": "lunge_rear_depth",
+      "code": "lunge_rear_depth",
+      "name": "Недостаточная глубина задней ноги",
+      "measurement": "rear_knee_min_angle",
+      "unit": "degree",
+      "measurement_phase": "BOTTOM",
+      "evaluation_trigger": "ASCENT",
+      "evaluation_mode": "single",
+      "evaluation_reset_phases": [
+        "DESCENT",
+        "READY"
+      ],
+      "clear_immediately_phases": [
+        "DESCENT"
+      ],
+      "hold_clear_phases": [
+        "READY"
+      ],
+      "viewpoints": [
+        "side"
+      ],
+      "violation": {
+        "operator": "greater_than",
+        "value": 115
+      },
+      "message": "Недостаточная глубина задней ноги",
+      "display_hold_sec": 2.5
+    },
+    {
+      "enabled": true,
+      "id": "lunge_torso_lean",
+      "code": "lunge_torso_lean",
+      "name": "Чрезмерный наклон корпуса",
+      "measurement": "torso_inclination_deg",
+      "unit": "degree",
+      "evaluation_mode": "continuous",
+      "evaluation_phases": [
+        "DESCENT",
+        "BOTTOM",
+        "ASCENT"
+      ],
+      "evaluation_reset_phases": [
+        "READY"
+      ],
+      "clear_immediately_phases": [],
+      "hold_clear_phases": [
+        "READY"
+      ],
+      "viewpoints": [
+        "side"
+      ],
+      "violation": {
+        "operator": "greater_than",
+        "value": 25
+      },
+      "recovery": {
+        "operator": "less_than_or_equal",
+        "value": 20
+      },
+      "confirmation_sec": 0.3,
+      "display_hold_sec": 2.5,
+      "message": "Чрезмерный наклон корпуса"
+    },
+    {
+      "enabled": true,
+      "id": "lunge_knee_valgus",
+      "code": "lunge_knee_valgus",
+      "name": "Колено передней ноги заваливается внутрь",
+      "measurement": "front_knee_inward_percent",
+      "unit": "%",
+      "evaluation_mode": "continuous",
+      "evaluation_phases": [
+        "DESCENT",
+        "BOTTOM",
+        "ASCENT"
+      ],
+      "evaluation_reset_phases": [
+        "READY"
+      ],
+      "clear_immediately_phases": [],
+      "hold_clear_phases": [
+        "READY"
+      ],
+      "viewpoints": [
+        "front"
+      ],
+      "violation": {
+        "operator": "greater_than",
+        "value": 8.0
+      },
+      "recovery": {
+        "operator": "less_than_or_equal",
+        "value": 5.0
+      },
+      "confirmation_sec": 0.3,
+      "display_hold_sec": 2.5,
+      "message": "Колено передней ноги заваливается внутрь"
+    }
+  ],
+  "tracking": {
+    "pose_loss_grace_sec": 1.0,
+    "viewpoint_reset_after_loss_sec": 3.0
+  }
+}

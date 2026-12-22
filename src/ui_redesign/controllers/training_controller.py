@@ -4,6 +4,8 @@ from PySide6.QtCore import QObject
 from PySide6.QtWidgets import QFileDialog, QMessageBox
 
 from src.core.camera_utils import get_available_cameras
+from src.exercises.glute_bridge.glute_bridge_exercise import GluteBridgeExercise
+from src.exercises.lunge.lunge_exercise import LungeExercise
 from src.exercises.plank.plank_exercise import PlankExercise
 from src.exercises.push_up.push_up_exercise import PushUpExercise
 from src.exercises.squat.squat_exercise import SquatExercise
@@ -16,6 +18,8 @@ class TrainingController(QObject):
         "squat": SquatExercise,
         "push_up": PushUpExercise,
         "plank": PlankExercise,
+        "lunge": LungeExercise,
+        "glute_bridge": GluteBridgeExercise,
     }
 
     def __init__(self, window):
