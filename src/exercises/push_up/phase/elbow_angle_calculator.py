@@ -1,63 +1,89 @@
+from __future__ import annotations
+
 import numpy as np
 
 
 class ElbowAngleCalculator:
+    """Вычисляет угол локтя по 3D world landmarks.
 
-    def __init__(self, visibility_threshold: float = 0.5):
-        self.visibility_threshold = visibility_threshold
+    Если world landmarks недоступны, допускается резервный 2D-расчёт
+    только для бокового ракурса. Для фазы выбирается наиболее видимая
+    рука: усреднение двух рук в боковой проекции может искажать угол.
+    """
 
-    def calculate(self, landmarks) -> float | None:
-        points = np.asarray(landmarks)
+    LEFT = (11, 13, 15)
+    RIGHT = (12, 14, 16)
 
-        if (
-            points.ndim != 2
-            or points.shape[0] < 17
-            or points.shape[1] < 4
-        ):
-            return None
+    def __init__(self, visibility_threshold: float = 0.6):
+        self.visibility_threshold = float(visibility_threshold)
 
-        angles = []
+    def calculate(
+        self,
+        landmarks,
+        viewpoint=None,
+        world_landmarks=None,
+    ) -> float | None:
+        if world_landmarks is not None:
+            angle = self._calculate_from_points(
+                world_landmarks,
+                use_3d=True,
+            )
+            if angle is not None:
+                return angle
 
-        for shoulder, elbow, wrist in (
-            (11, 13, 15),
-            (12, 14, 16),
-        ):
-            joints = points[[shoulder, elbow, wrist]]
-
-            if not np.all(np.isfinite(joints)):
-                continue
-
-            if np.min(joints[:, 3]) < self.visibility_threshold:
-                continue
-
-            angle = self._calculate_angle(
-                joints[0, :2],
-                joints[1, :2],
-                joints[2, :2],
+        viewpoint_name = self._viewpoint_name(viewpoint)
+        if viewpoint_name == "side":
+            return self._calculate_from_points(
+                landmarks,
+                use_3d=False,
             )
 
-            if angle is not None:
-                angles.append(angle)
+        return None
 
-        if not angles:
+    def _calculate_from_points(self, landmarks, use_3d: bool):
+        if landmarks is None:
             return None
 
-        return float(np.mean(angles))
+        points = np.asarray(landmarks, dtype=np.float64)
+        if points.ndim != 2 or points.shape[0] < 17 or points.shape[1] < 4:
+            return None
+
+        coordinate_count = 3 if use_3d else 2
+        candidates = []
+
+        for side_indices in (self.LEFT, self.RIGHT):
+            joints = points[list(side_indices)]
+            if not np.all(np.isfinite(joints[:, :4])):
+                continue
+
+            visibility = float(np.min(joints[:, 3]))
+            if visibility < self.visibility_threshold:
+                continue
+
+            angle = self._angle(
+                joints[0, :coordinate_count],
+                joints[1, :coordinate_count],
+                joints[2, :coordinate_count],
+            )
+            if angle is not None:
+                candidates.append((angle, visibility))
+
+        if not candidates:
+            return None
+
+        return float(max(candidates, key=lambda item: item[1])[0])
 
     @staticmethod
-    def _calculate_angle(a, b, c) -> float | None:
+    def _viewpoint_name(viewpoint) -> str:
+        name = getattr(viewpoint, "name", None)
+        return str(name if name is not None else viewpoint).lower()
+
+    @staticmethod
+    def _angle(a, b, c) -> float | None:
         ba = a - b
         bc = c - b
-
-        denominator = (
-            np.linalg.norm(ba)
-            * np.linalg.norm(bc)
-        )
-
-        if denominator < 1e-6:
+        denominator = float(np.linalg.norm(ba) * np.linalg.norm(bc))
+        if denominator <= 1e-8:
             return None
-
-        cosine = np.dot(ba, bc) / denominator
-        cosine = np.clip(cosine, -1.0, 1.0)
-
-        return float(np.degrees(np.arccos(cosine)))
+        cosine = float(np.dot(ba, bc) / denominator)
+        return float(np.degrees(np.arccos(np.clip(cosine, -1.0, 1.0))))
