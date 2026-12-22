@@ -33,6 +33,8 @@ from src.models.viewpoint import Viewpoint
 
 class SquatSessionAnalyzer(FrameAnalyzer):
 
+    VIEWPOINT_RECHECK_AFTER_SEC = 3.0
+
     def __init__(self, clock=None):
         self._clock = clock or time.monotonic
 
@@ -127,6 +129,9 @@ class SquatSessionAnalyzer(FrameAnalyzer):
 
         self.last_signal_angle = None
 
+        # Время непрерывного нахождения в фазе READY.
+        self._ready_phase_since = None
+
     def set_world_landmarks(self, landmarks) -> None:
         if landmarks is None:
             self.world_landmarks = None
@@ -138,6 +143,10 @@ class SquatSessionAnalyzer(FrameAnalyzer):
 
         if landmarks is None:
             if self.is_ready:
+                # Потеря позы прерывает непрерывное нахождение в READY.
+                self._ready_phase_since = None
+                self.viewpoint_detector.reset()
+
                 self._process_active_frame(
                     None,
                     events,
@@ -146,15 +155,24 @@ class SquatSessionAnalyzer(FrameAnalyzer):
                 self.viewpoint_detector.reset()
                 self.viewpoint = Viewpoint.UNKNOWN
                 self.ready_since = None
+                self._ready_phase_since = None
                 self.knee_medial_displacement_calculator.reset()
 
             return events
 
         if self.is_ready:
-            self._process_active_frame(
+            phase_code = self._process_active_frame(
                 landmarks,
                 events,
             )
+
+            self._check_viewpoint_during_ready(
+                landmarks,
+                frame_shape,
+                phase_code,
+                events,
+            )
+
             return events
 
         viewpoint_result = self.viewpoint_detector.update(
@@ -262,12 +280,92 @@ class SquatSessionAnalyzer(FrameAnalyzer):
             0,
         )
 
-        self._process_active_frame(
+        phase_code = self._process_active_frame(
             landmarks,
             events,
         )
 
+        self._check_viewpoint_during_ready(
+            landmarks,
+            frame_shape,
+            phase_code,
+            events,
+        )
+
         return events
+
+    def _check_viewpoint_during_ready(
+        self,
+        landmarks,
+        frame_shape,
+        phase_code,
+        events,
+    ):
+        """
+        Перепроверяет ракурс, только если фаза READY
+        непрерывно сохраняется дольше заданного времени.
+        """
+
+        if phase_code != "READY":
+            self._ready_phase_since = None
+            self.viewpoint_detector.reset()
+            return
+
+        now = self._clock()
+
+        if self._ready_phase_since is None:
+            self._ready_phase_since = now
+
+            # Не используем голоса детектора, накопленные до READY.
+            self.viewpoint_detector.reset()
+            return
+
+        elapsed = now - self._ready_phase_since
+
+        if elapsed < self.VIEWPOINT_RECHECK_AFTER_SEC:
+            return
+
+        viewpoint_result = self.viewpoint_detector.update(
+            landmarks,
+            frame_shape,
+        )
+
+        detected_viewpoint = viewpoint_result.viewpoint
+
+        if detected_viewpoint == Viewpoint.UNKNOWN:
+            return
+
+        if detected_viewpoint == self.viewpoint:
+            # Ракурс прежний. Продолжаем тренировку без сброса.
+            return
+
+        # Подтверждена смена ракурса.
+        self.viewpoint = detected_viewpoint
+        self.viewpoint_count += 1
+
+        self._reset_readiness()
+        self.phase_detector.reset()
+        self.repetition_counter.reset_current()
+
+        events.extend(self.technique_analyzer.reset())
+
+        self.last_phase = None
+        self.viewpoint_detector.reset()
+
+        events.append(
+            ViewpointChanged(
+                viewpoint=detected_viewpoint,
+                count=self.viewpoint_count,
+            )
+        )
+
+        self._emit_status(
+            events,
+            f"Обнаружена смена ракурса: {self.viewpoint.value}. "
+            f"Примите исходное положение.",
+            "waiting",
+            0,
+        )
 
     def _knee_signal(self):
         if self.world_landmarks is None:
@@ -362,11 +460,11 @@ class SquatSessionAnalyzer(FrameAnalyzer):
             )
         )
 
-        if phase is None:
-            return
+        return phase_code
 
     def _reset_readiness(self):
         self.ready_since = None
+        self._ready_phase_since = None
         self.is_ready = False
         self.last_status = None
         self.knee_medial_displacement_calculator.reset()
