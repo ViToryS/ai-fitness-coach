@@ -1,0 +1,371 @@
+{
+  "schema_version": "2.0",
+
+  "profile": {
+    "id": "squat",
+    "name": "Приседание",
+    "description": "Анализ техники выполнения приседаний",
+    "version": "1.0"
+  },
+
+  "pose_requirements": {
+    "model": "mediapipe_pose",
+    "person_count": 1,
+    "phase_signal_metric": "knee_internal_angle_3d",
+    "primary_coordinate_space": "pose_world_landmarks",
+    "required_landmarks_visibility_min": 0.5
+  },
+
+  "readiness": {
+    "stable_pose_duration_sec": 1.2,
+    "initial_knee_angle_2d_deg": {
+      "min": 165,
+      "max": 180
+    },
+    "knee_angle_visibility_min": 0.5
+  },
+
+  "viewpoint_policy": {
+    "phase_sequence_is_viewpoint_independent": true,
+    "recommended_viewpoint": "side",
+
+    "viewpoints": {
+      "front": {
+        "phase_signal": {
+          "metric": "knee_internal_angle_3d",
+          "landmark_sides": [
+            "left",
+            "right"
+          ],
+          "selection": "use_reliable_3d_angles"
+        }
+      },
+
+      "side": {
+        "phase_signal": {
+          "metric": "knee_internal_angle_3d",
+          "landmark_sides": [
+            "left",
+            "right"
+          ],
+          "selection": "most_visible_reliable_side"
+        }
+      },
+
+      "diagonal": {
+        "phase_signal": {
+          "metric": "knee_internal_angle_3d",
+          "landmark_sides": [
+            "left",
+            "right"
+          ],
+          "selection": "most_visible_reliable_side_or_compare_both_if_reliable"
+        }
+      }
+    }
+  },
+
+  "phases": [
+    {
+      "code": "READY",
+      "name": "Исходное положение",
+      "order": 1,
+      "kind": "movement_phase"
+    },
+    {
+      "code": "DESCENT",
+      "name": "Опускание",
+      "order": 2,
+      "kind": "movement_phase"
+    },
+    {
+      "code": "BOTTOM",
+      "name": "Нижняя точка",
+      "order": 3,
+      "kind": "movement_phase"
+    },
+    {
+      "code": "ASCENT",
+      "name": "Подъём",
+      "order": 4,
+      "kind": "movement_phase"
+    }
+  ],
+
+  "technical_states": [
+    {
+      "code": "IDLE",
+      "name": "Ожидание",
+      "kind": "technical_state"
+    },
+    {
+      "code": "NO_POSE",
+      "name": "Поза не обнаружена",
+      "kind": "technical_state"
+    }
+  ],
+
+  "phase_transitions": [
+    {
+      "from": "IDLE",
+      "to": "READY",
+      "trigger": "ready_entry_condition_satisfied"
+    },
+    {
+      "from": "READY",
+      "to": "DESCENT",
+      "trigger": "stable_knee_angle_decrease"
+    },
+    {
+      "from": "DESCENT",
+      "to": "BOTTOM",
+      "trigger": "knee_angle_local_minimum_and_reversal"
+    },
+    {
+      "from": "BOTTOM",
+      "to": "ASCENT",
+      "trigger": "stable_knee_angle_increase_from_minimum"
+    },
+    {
+      "from": "ASCENT",
+      "to": "READY",
+      "trigger": "return_to_initial_knee_range"
+    },
+    {
+      "from": "ANY_MOVEMENT_PHASE",
+      "to": "NO_POSE",
+      "trigger": "required_landmarks_unavailable_for_duration"
+    },
+    {
+      "from": "NO_POSE",
+      "to": "READY_OR_IDLE",
+      "trigger": "pose_and_required_landmarks_recovered"
+    }
+  ],
+
+  "phase_detection": {
+    "median_window": 3,
+    "ema_tau_sec": 0.12,
+
+    "baseline_window_sec": 3.0,
+    "baseline_percentile": 80,
+
+    "start_drop_deg": 14.0,
+    "start_confirm_sec": 0.12,
+    "cancel_drop_deg": 5.0,
+
+    "min_amplitude_deg": 35.0,
+
+    "turn_rise_deg": 6.0,
+    "hold_at_bottom_sec": 0.5,
+
+    "ascent_rise_deg": 12.0,
+    "ascent_force_rise_deg": 20.0,
+    "bottom_min_show_sec": 0.25,
+
+    "deeper_deg": 5.0,
+    "bounce_deg": 10.0,
+
+    "return_tolerance_deg": 10.0,
+    "return_confirm_sec": 0.12,
+
+    "min_rep_sec": 0.6,
+    "max_rep_sec": 15.0,
+
+    "lost_timeout": 1.0
+  },
+
+  "technique_checks": [
+    {
+      "enabled": true,
+      "id": "squat_depth",
+      "code": "insufficient_depth",
+      "name": "Недостаточная глубина",
+
+      "measurement": "rep_min_angle",
+      "metric": "knee_internal_angle_3d",
+      "unit": "degree",
+
+      "measurement_phase": "BOTTOM",
+      "evaluation_trigger": "ASCENT",
+      "evaluation_mode": "single",
+
+      "evaluation_reset_phases": [
+        "DESCENT",
+        "READY"
+      ],
+
+      "clear_immediately_phases": [
+        "DESCENT"
+      ],
+
+      "hold_clear_phases": [
+        "READY"
+      ],
+
+      "violation": {
+        "operator": "greater_than",
+        "value": 100
+      },
+
+      "message": "Недостаточная глубина",
+      "display_hold_sec": 2.5
+    },
+    {
+      "enabled": true,
+      "id": "squat_knee_medial_displacement",
+      "code": "knee_valgus",
+      "name": "Колени заваливаются внутрь",
+
+      "measurement": "knee_medial_shift_percent",
+      "metric": "knee_medial_displacement_ratio_3d",
+      "unit": "%",
+
+      "measurement_phase": "DYNAMIC",
+      "evaluation_mode": "continuous",
+      "evaluation_phases": [
+        "DESCENT",
+        "ASCENT"
+      ],
+
+      "evaluation_reset_phases": [
+        "READY"
+      ],
+
+      "clear_immediately_phases": [],
+
+      "hold_clear_phases": [
+        "READY"
+      ],
+
+      "viewpoints": [
+        "front"
+      ],
+
+      "violation": {
+        "operator": "greater_than",
+        "value": 8.0
+      },
+
+      "recovery": {
+        "operator": "less_than_or_equal",
+        "value": 5.0
+      },
+
+      "confirmation_sec": 0.3,
+      "display_hold_sec": 2.5,
+      "message": "Колени заваливаются внутрь",
+
+      "calibration": {
+        "status": "provisional",
+        "note": "Порог 8% длины голени является начальной инженерной настройкой. Его необходимо проверить и откалибровать на размеченных видео. Передний ракурс основной, диагональный менее надёжен, боковой экспериментальный."
+      }
+    },
+    {
+      "enabled": true,
+      "id": "squat_torso_inclination",
+      "code": "excessive_torso_lean",
+      "name": "Чрезмерный наклон корпуса",
+
+      "measurement": "torso_inclination_deg",
+      "metric": "torso_inclination_sagittal_3d",
+      "unit": "degree",
+
+      "evaluation_mode": "continuous",
+      "evaluation_phases": [
+        "BOTTOM",
+        "ASCENT"
+      ],
+
+      "evaluation_reset_phases": [
+        "READY"
+      ],
+
+      "clear_immediately_phases": [],
+
+      "hold_clear_phases": [
+        "READY"
+      ],
+
+      "viewpoints": [
+        "side",
+        "diagonal"
+      ],
+
+      "violation": {
+        "operator": "greater_than",
+        "value": 50
+      },
+
+      "recovery": {
+        "operator": "less_than_or_equal",
+        "value": 45
+      },
+
+      "confirmation_sec": 0.3,
+      "display_hold_sec": 2.5,
+      "message": "Чрезмерный наклон корпуса",
+
+      "calibration": {
+        "status": "provisional",
+        "note": "Порог более 50 градусов соответствует начальному диапазону проекта. Боковой ракурс является основным. Диагональный ракурс используется дополнительно и требует проверки на размеченных видео. Передний ракурс не используется."
+      }
+    },
+    {
+      "enabled": true,
+      "id": "squat_heel_lift",
+      "code": "heel_lift",
+      "name": "Отрыв пяток",
+
+      "measurement": "heel_lift_percent",
+      "metric": "heel_lift_relative_to_ready_2d",
+      "unit": "%",
+
+      "evaluation_mode": "continuous",
+      "evaluation_phases": [
+        "DESCENT",
+        "BOTTOM",
+        "ASCENT"
+      ],
+
+      "evaluation_reset_phases": [
+        "READY"
+      ],
+
+      "clear_immediately_phases": [],
+
+      "hold_clear_phases": [
+        "READY"
+      ],
+
+      "viewpoints": [
+        "side"
+      ],
+
+      "violation": {
+        "operator": "greater_than",
+        "value": 10.0
+      },
+
+      "recovery": {
+        "operator": "less_than_or_equal",
+        "value": 6.0
+      },
+
+      "confirmation_sec": 0.3,
+      "display_hold_sec": 2.5,
+      "message": "Отрыв пяток",
+
+      "calibration": {
+        "status": "provisional",
+        "reference": "stable_ready_pose",
+        "normalization": "foot_length",
+        "note": "Начальный порог 10% длины стопы. Значение требует проверки и калибровки на размеченных видео. Используется только боковой ракурс."
+      }
+    }
+  ],
+
+  "tracking": {
+    "pose_loss_grace_sec": 1.0
+  }
+}

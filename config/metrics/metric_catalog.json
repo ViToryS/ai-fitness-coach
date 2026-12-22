@@ -1,0 +1,116 @@
+{
+  "schema_version": "1.0",
+  "document_type": "metric_catalog",
+  "description": "Каталог поддерживаемых измерений. Профили упражнений ссылаются на измерения по стабильному code. Сам алгоритм расчёта реализуется в Measurement Engine; каталог описывает его назначение, входные точки и единицы.",
+  "coordinate_spaces": {
+    "pose_world_landmarks": {
+      "label": "Мировые координаты MediaPipe Pose",
+      "unit": "meter",
+      "description": "Оценённые 3D-координаты 33 точек тела относительно центра таза. Используются для пространственных измерений.",
+      "source": "MediaPipe Pose Landmarker pose_world_landmarks"
+    },
+    "pose_landmarks": {
+      "label": "Координаты изображения MediaPipe Pose",
+      "unit": "normalized",
+      "description": "Нормализованные координаты изображения. Используются для проекционных геометрических измерений.",
+      "source": "MediaPipe Pose Landmarker pose_landmarks"
+    }
+  },
+  "metrics": [
+    {
+      "code": "knee_internal_angle_3d",
+      "name": "Внутренний угол коленного сустава",
+      "category": "joint_angle",
+      "unit": "degree",
+      "description": "Угол между бедром и голенью с вершиной в коленном суставе.",
+      "coordinate_space": "pose_world_landmarks",
+      "calculation": {"algorithm_id": "joint_angle_3d", "vertex_role": "knee", "arm_roles": ["hip", "ankle"], "output_range": {"min": 0, "max": 180}},
+      "landmark_sets": {"left": {"hip": 23, "knee": 25, "ankle": 27}, "right": {"hip": 24, "knee": 26, "ankle": 28}},
+      "aggregation_options": ["left", "right", "mean_if_both_reliable", "most_visible_side"],
+      "reliability": {"required_landmark_visibility_min": 0.5, "requires_all_points": true}
+    },
+    {
+      "code": "torso_inclination_sagittal_3d",
+      "name": "Наклон корпуса относительно вертикали",
+      "category": "segment_orientation",
+      "unit": "degree",
+      "description": "Наклон линии от середины таза к середине плеч относительно вертикальной оси в сагиттальной плоскости.",
+      "coordinate_space": "pose_world_landmarks",
+      "calculation": {"algorithm_id": "segment_angle_to_reference_axis_3d", "segment_start": "hip_center", "segment_end": "shoulder_center", "reference_axis": "world_vertical", "plane": "sagittal", "direction": "forward_inclination", "output_range": {"min": 0, "max": 180}},
+      "landmark_groups": {"shoulder_center": [11, 12], "hip_center": [23, 24]},
+      "reliability": {"required_landmark_visibility_min": 0.5, "requires_all_points": true, "preferred_viewpoints": ["side"]}
+    },
+    {
+      "code": "knee_medial_displacement_ratio_3d",
+      "name": "Относительное медиальное смещение колена",
+      "category": "joint_alignment",
+      "unit": "percent",
+      "description": "Изменение медиальной составляющей вектора голень относительно голеностопа. Значение нормируется на длину голени и сравнивается с индивидуальной исходной стойкой.",
+      "coordinate_space": "pose_world_landmarks",
+      "calculation": {"algorithm_id": "knee_medial_displacement_ratio_3d", "normalization": "shank_length", "reference": "stable_ready_pose", "positive_direction": "medial", "foot_axis": "heel_to_foot_index", "body_lateral_axis": "left_hip_to_right_hip"},
+      "landmark_sets": {"left": {"hip": 23, "knee": 25, "ankle": 27, "heel": 29, "foot_index": 31}, "right": {"hip": 24, "knee": 26, "ankle": 28, "heel": 30, "foot_index": 32}},
+      "aggregation_options": ["left", "right", "most_visible_side"],
+      "reliability": {"required_landmark_visibility_min": 0.6, "requires_all_points_per_side": true, "preferred_viewpoints": ["front"], "supported_viewpoints": ["front", "diagonal", "side"]},
+      "calibration": {"required": true, "threshold_status": "provisional"}
+    },
+    {
+      "code": "heel_lift_relative_to_ready_2d",
+      "name": "Относительный подъём пятки",
+      "category": "foot_alignment",
+      "unit": "percent",
+      "description": "Изменение перпендикулярного смещения пятки относительно носка по сравнению с индивидуальной исходной стойкой, нормированное на длину стопы.",
+      "coordinate_space": "pose_landmarks",
+      "calculation": {"algorithm_id": "heel_lift_relative_to_ready_2d", "reference": "stable_ready_pose", "normalization": "foot_length", "points": "heel_to_foot_index", "projection": "side_view", "positive_direction": "heel_up"},
+      "landmark_sets": {"left": {"heel": 29, "foot_index": 31}, "right": {"heel": 30, "foot_index": 32}},
+      "aggregation_options": ["most_visible_side"],
+      "reliability": {"required_landmark_visibility_min": 0.6, "requires_all_points_per_side": true, "preferred_viewpoints": ["side"], "supported_viewpoints": ["side"]},
+      "calibration": {"required": true, "threshold_status": "provisional", "min_baseline_samples": 5, "max_baseline_samples": 40}
+    },
+    {
+      "code": "elbow_internal_angle_3d",
+      "name": "Внутренний угол локтевого сустава",
+      "category": "joint_angle",
+      "unit": "degree",
+      "description": "Угол между плечом и предплечьем с вершиной в локте. Используется для определения фаз отжимания, глубины и полноты разгибания.",
+      "coordinate_space": "pose_world_landmarks",
+      "calculation": {"algorithm_id": "joint_angle_3d", "vertex_role": "elbow", "arm_roles": ["shoulder", "wrist"], "output_range": {"min": 0, "max": 180}},
+      "landmark_sets": {"left": {"shoulder": 11, "elbow": 13, "wrist": 15}, "right": {"shoulder": 12, "elbow": 14, "wrist": 16}},
+      "aggregation_options": ["most_visible_side"],
+      "reliability": {"required_landmark_visibility_min": 0.6, "requires_all_points_per_side": true, "supported_viewpoints": ["side", "front", "diagonal"]}
+    },
+    {
+      "code": "body_line_angle_2d",
+      "name": "Угол линии плечо—таз—голеностоп",
+      "category": "body_alignment",
+      "unit": "degree",
+      "description": "Внутренний угол в области таза между направлениями к плечу и голеностопу. Прямой корпус даёт значение, близкое к 180 градусам; провисание и поднятый таз уменьшают угол.",
+      "coordinate_space": "pose_landmarks",
+      "calculation": {"algorithm_id": "three_point_angle_2d", "points": ["shoulder", "hip", "ankle"], "projection": "side_view"},
+      "landmark_sets": {"left": {"shoulder": 11, "hip": 23, "ankle": 27}, "right": {"shoulder": 12, "hip": 24, "ankle": 28}},
+      "aggregation_options": ["most_visible_side"],
+      "reliability": {"required_landmark_visibility_min": 0.6, "requires_all_points_per_side": true, "preferred_viewpoints": ["side"], "supported_viewpoints": ["side"]}
+    },
+    {
+      "code": "elbow_flare_angle_2d",
+      "name": "Угол разведения локтя относительно корпуса",
+      "category": "joint_alignment",
+      "unit": "degree",
+      "description": "Угол между проекцией плечо—локоть и продольным направлением плечо—таз. Ориентир умеренного разведения около 45 градусов.",
+      "coordinate_space": "pose_landmarks",
+      "calculation": {"algorithm_id": "vector_angle_2d", "vectors": ["shoulder_to_elbow", "shoulder_to_hip"], "projection": "front_or_diagonal"},
+      "landmark_sets": {"left": {"shoulder": 11, "elbow": 13, "hip": 23}, "right": {"shoulder": 12, "elbow": 14, "hip": 24}},
+      "aggregation_options": ["maximum_reliable_side"],
+      "reliability": {"required_landmark_visibility_min": 0.6, "requires_all_points_per_side": true, "preferred_viewpoints": ["front"], "supported_viewpoints": ["front", "diagonal"], "viewpoint_note": "Диагональная проекция менее надёжна и требует отдельной проверки на видео."}
+    }
+  ],
+  "landmark_reference": {
+    "11": "left_shoulder", "12": "right_shoulder",
+    "13": "left_elbow", "14": "right_elbow",
+    "15": "left_wrist", "16": "right_wrist",
+    "23": "left_hip", "24": "right_hip",
+    "25": "left_knee", "26": "right_knee",
+    "27": "left_ankle", "28": "right_ankle",
+    "29": "left_heel", "30": "right_heel",
+    "31": "left_foot_index", "32": "right_foot_index"
+  }
+}
