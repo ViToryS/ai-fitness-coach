@@ -35,6 +35,7 @@ class TrainingView(QWidget):
         self.exercise_combo = QComboBox()
         self.exercise_combo.addItem("Приседания", "squat")
         self.exercise_combo.addItem("Отжимания", "push_up")
+        self.exercise_combo.addItem("Планка на предплечьях", "plank")
         self.exercise_combo.currentIndexChanged.connect(self._on_exercise_changed)
 
         self.camera_combo = QComboBox()
@@ -183,6 +184,15 @@ class TrainingView(QWidget):
         if exercise:
             self.exercise_changed.emit(exercise)
 
+    def set_exercise_mode(self, exercise_code):
+        if exercise_code == "plank":
+            self.repetitions_card.set_title("ВРЕМЯ УДЕРЖАНИЯ")
+            self.set_hold_time("00:00", "00:00")
+        else:
+            self.repetitions_card.set_title("ПОВТОРЕНИЯ")
+            self.repetitions_card.set_value("0")
+            self.repetitions_card.set_description("Засчитано за подход")
+
     def set_camera_options(self, cameras, selected_index=0):
         self.camera_combo.clear()
         if not cameras:
@@ -214,6 +224,12 @@ class TrainingView(QWidget):
 
     def set_repetitions(self, count):
         self.repetitions_card.set_value(count)
+
+    def set_hold_time(self, total_time, correct_time):
+        self.repetitions_card.set_value(total_time)
+        self.repetitions_card.set_description(
+            f"С правильной техникой: {correct_time}"
+        )
 
     def set_phase(self, phase_name):
         self.phase_card.set_value(phase_name)

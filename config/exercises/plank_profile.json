@@ -1,0 +1,122 @@
+{
+  "schema_version": "1.0",
+  "profile": {
+    "id": "plank",
+    "name": "Планка на предплечьях",
+    "description": "Статическое удержание планки с контролем линии тела и положения рук",
+    "version": "1.0"
+  },
+  "pose_requirements": {
+    "model": "mediapipe_pose",
+    "person_count": 1,
+    "required_landmarks_visibility_min": 0.5,
+    "primary_coordinate_space": "pose_world_landmarks"
+  },
+  "viewpoint_policy": {
+    "recommended_viewpoint": "side",
+    "supported_viewpoints": [
+      "side",
+      "diagonal",
+      "front"
+    ],
+    "checks": {
+      "side": [
+        "hip_alignment",
+        "arm_position"
+      ],
+      "diagonal": [
+        "arm_position"
+      ],
+      "front": []
+    },
+    "side_width_ratio_max": 0.2,
+    "front_width_ratio_min": 0.45
+  },
+  "phase_detection": {
+    "body_axis_enter_max_angle_deg": 32.0,
+    "body_axis_exit_max_angle_deg": 42.0,
+    "initial_confirm_sec": 0.2,
+    "enter_hold_sec": 0.45,
+    "exit_hold_sec": 0.55,
+    "lost_timeout": 1.0,
+    "smoothing_window": 5
+  },
+  "technique_checks": [
+    {
+      "enabled": true,
+      "id": "plank_hip_alignment",
+      "code": "plank_hip_alignment",
+      "name": "Провисание или поднятый таз",
+      "measurement": "body_line_angle_deg",
+      "metric": "body_line_angle_3d",
+      "unit": "градус",
+      "evaluation_mode": "continuous",
+      "evaluation_phases": [
+        "HOLD"
+      ],
+      "evaluation_reset_phases": [
+        "READY",
+        "NO_POSE"
+      ],
+      "clear_immediately_phases": [
+        "READY",
+        "NO_POSE"
+      ],
+      "hold_clear_phases": [],
+      "viewpoints": [
+        "side"
+      ],
+      "violation": {
+        "operator": "less_than",
+        "value": 165.0
+      },
+      "recovery": {
+        "operator": "greater_than_or_equal",
+        "value": 170.0
+      },
+      "confirmation_sec": 0.3,
+      "display_hold_sec": 0.0,
+      "message": "Провисание или поднятый таз"
+    },
+    {
+      "enabled": true,
+      "id": "plank_arm_position",
+      "code": "plank_arm_position",
+      "name": "Неверное положение рук",
+      "measurement": "arm_deviation_deg",
+      "metric": "forearm_plank_arm_deviation",
+      "unit": "градус",
+      "evaluation_mode": "continuous",
+      "evaluation_phases": [
+        "HOLD"
+      ],
+      "evaluation_reset_phases": [
+        "READY",
+        "NO_POSE"
+      ],
+      "clear_immediately_phases": [
+        "READY",
+        "NO_POSE"
+      ],
+      "hold_clear_phases": [],
+      "viewpoints": [
+        "side",
+        "diagonal"
+      ],
+      "violation": {
+        "operator": "greater_than",
+        "value": 0.0
+      },
+      "recovery": {
+        "operator": "less_than_or_equal",
+        "value": -3.0
+      },
+      "confirmation_sec": 0.3,
+      "display_hold_sec": 0.0,
+      "message": "Неверное положение рук: локти должны находиться под плечами, угол локтя — 80–100°"
+    }
+  ],
+  "tracking": {
+    "viewpoint_reset_after_loss_sec": 3.0
+  }
+}

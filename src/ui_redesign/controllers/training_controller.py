@@ -4,6 +4,7 @@ from PySide6.QtCore import QObject
 from PySide6.QtWidgets import QFileDialog, QMessageBox
 
 from src.core.camera_utils import get_available_cameras
+from src.exercises.plank.plank_exercise import PlankExercise
 from src.exercises.push_up.push_up_exercise import PushUpExercise
 from src.exercises.squat.squat_exercise import SquatExercise
 from src.infra.config_manager import load_camera_index, save_camera_index
@@ -14,6 +15,7 @@ class TrainingController(QObject):
     EXERCISES = {
         "squat": SquatExercise,
         "push_up": PushUpExercise,
+        "plank": PlankExercise,
     }
 
     def __init__(self, window):
@@ -29,6 +31,7 @@ class TrainingController(QObject):
         self.current_phase = None
         self.has_error = False
         self._connect_signals()
+        self.view.set_exercise_mode(self.view.exercise_combo.currentData())
         self._on_source_mode_changed(self.source_mode)
 
     def _connect_signals(self):
@@ -65,6 +68,7 @@ class TrainingController(QObject):
             self.view.set_status("Выбранное упражнение пока не поддерживается")
             return
         exercise = exercise_factory()
+        self.view.set_exercise_mode(exercise_code)
         self.view.set_status(f"Выбрано упражнение: {exercise.name}")
 
     def _populate_cameras(self):
@@ -162,7 +166,11 @@ class TrainingController(QObject):
         self.current_phase = None
         self.has_error = False
         self.is_paused = False
-        self.view.set_repetitions(0)
+        self.view.set_exercise_mode(exercise_code)
+        if exercise_code == "plank":
+            self.view.set_hold_time("00:00", "00:00")
+        else:
+            self.view.set_repetitions(0)
         self.view.set_phase("Ожидание")
         self.view.set_status("Запуск анализа")
         self.view.clear_video("Ожидание видеопотока")
@@ -254,6 +262,15 @@ class TrainingController(QObject):
             self.view.add_diagnostic_message(
                 f"Засчитано повторение №{countdown}"
             )
+            return
+        if state == "hold_time":
+            total_time, correct_time = message.split("|", 1)
+            self.view.set_hold_time(total_time, correct_time)
+            self.view.set_status("Удержание планки")
+            return
+        if state == "guidance":
+            self.view.set_status(message)
+            self.view.add_diagnostic_message(message)
             return
         if self.active_errors:
             self._refresh_phase_display()
