@@ -16,6 +16,9 @@ from src.exercises.squat.phase.knee_angle_calculator import (
 from src.exercises.squat.phase.knee_medial_displacement_calculator import (
     KneeMedialDisplacementCalculator,
 )
+from src.exercises.squat.phase.torso_inclination_calculator import (
+    TorsoInclinationCalculator,
+)
 from src.exercises.base.technique.technique_analyzer import (
     TechniqueAnalyzer,
 )
@@ -80,6 +83,29 @@ class SquatSessionAnalyzer(FrameAnalyzer):
         visibility = pose_requirements[
             "required_landmarks_visibility_min"
         ]
+
+        torso_metric_definition = next(
+            (
+                metric
+                for metric in catalog["metrics"]
+                if metric["code"]
+                == "torso_inclination_sagittal_3d"
+            ),
+            None,
+        )
+
+        if torso_metric_definition is None:
+            raise ValueError(
+                "В каталоге метрик отсутствует "
+                "torso_inclination_sagittal_3d."
+            )
+
+        self.torso_inclination_calculator = (
+            TorsoInclinationCalculator(
+                metric_definition=torso_metric_definition,
+                visibility_threshold=visibility,
+            )
+        )
 
         self.knee_medial_displacement_calculator = (
             KneeMedialDisplacementCalculator(
@@ -444,6 +470,28 @@ class SquatSessionAnalyzer(FrameAnalyzer):
         if knee_shift_percent is not None:
             measurements["knee_medial_shift_percent"] = (
                 knee_shift_percent
+            )
+
+        # Наклон корпуса проверяется только в боковом
+        # и диагональном ракурсах.
+        torso_inclination = None
+
+        if (
+            landmarks is not None
+            and self.viewpoint in (
+                Viewpoint.SIDE,
+                Viewpoint.DIAGONAL,
+            )
+        ):
+            torso_inclination = (
+                self.torso_inclination_calculator.calculate(
+                    self.world_landmarks
+                )
+            )
+
+        if torso_inclination is not None:
+            measurements["torso_inclination_deg"] = (
+                torso_inclination
             )
 
         if phase is not None and phase != self.last_phase:

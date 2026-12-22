@@ -1,4 +1,3 @@
-
 from PySide6.QtCore import Signal, Qt
 from PySide6.QtWidgets import (
     QComboBox,
@@ -79,6 +78,16 @@ class TrainingView(QWidget):
             value="Ожидание",
             description="Фаза движения"
         )
+
+        # Карточка должна вмещать длинные названия ошибок
+        # и несколько строк текста без обрезания.
+        self.phase_card.setMinimumHeight(230)
+        self.phase_card.value_label.setMinimumHeight(110)
+        self.phase_card.value_label.setStyleSheet("""
+            color: #F1F3F4;
+            font-size: 22pt;
+            font-weight: 700;
+        """)
 
         self.status_label = QLabel("Готово к тренировке")
         self.status_label.setWordWrap(True)
