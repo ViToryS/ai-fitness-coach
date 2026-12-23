@@ -58,9 +58,9 @@ class SettingsView(QWidget):
         self.settings = None
         self.setStyleSheet("""
             QGroupBox {
-                color: #C5F36A;
-                border: 1px solid #292D31;
-                border-radius: 10px;
+                color: #9FE8FF;
+                border: 1px solid #34356A;
+                border-radius: 18px;
                 margin-top: 14px;
                 padding: 16px 12px 12px 12px;
                 font-weight: 700;
@@ -70,24 +70,24 @@ class SettingsView(QWidget):
                 left: 12px;
                 padding: 0 4px;
             }
-            QLabel, QCheckBox { color: #F1F3F4; font-weight: 400; }
+            QLabel, QCheckBox { color: #F4F3FF; font-weight: 400; }
             QSpinBox, QDoubleSpinBox {
-                background-color: #252A2E;
-                color: #F1F3F4;
-                border: 1px solid #292D31;
+                background-color: #26274A;
+                color: #F4F3FF;
+                border: 1px solid #34356A;
                 border-radius: 6px;
                 padding: 4px 8px;
             }
             QTableWidget {
-                background-color: #181B1E;
-                color: #F1F3F4;
-                gridline-color: #292D31;
-                border: 1px solid #292D31;
+                background-color: #1B1C3A;
+                color: #F4F3FF;
+                gridline-color: #34356A;
+                border: 1px solid #34356A;
                 font-weight: 400;
             }
             QHeaderView::section {
-                background-color: #252A2E;
-                color: #9AA3A9;
+                background-color: #26274A;
+                color: #A5A3CF;
                 border: none;
                 padding: 6px;
             }
@@ -118,6 +118,10 @@ class SettingsView(QWidget):
 
         self.message = QLabel()
         self.layout_.addWidget(self.message)
+
+        version_label = QLabel("Версия 0.1")
+        version_label.setObjectName("Muted")
+        self.layout_.addWidget(version_label)
 
     def _group(self, title):
         group = QGroupBox(title)

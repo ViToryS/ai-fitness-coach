@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (
 
 from src.ui_redesign.widgets.diagnostics_panel import DiagnosticsPanel
 from src.ui_redesign.widgets.metric_card import MetricCard
+from src.ui_redesign.widgets.repetition_card import RepetitionCard
 from src.ui_redesign.widgets.video_widget import VideoWidget
 
 
@@ -48,7 +49,7 @@ class TrainingView(QWidget):
         self.video_file_button.clicked.connect(self.video_file_requested.emit)
 
         self.video_file_label = QLabel("Файл не выбран")
-        self.video_file_label.setStyleSheet("color: #737B80;")
+        self.video_file_label.setObjectName("Muted")
         self.video_file_label.setWordWrap(True)
 
         self.video_widget = VideoWidget()
@@ -57,46 +58,44 @@ class TrainingView(QWidget):
             QSizePolicy.Policy.Expanding,
         )
 
-        self.repetitions_card = MetricCard(
+        self.repetitions_card = RepetitionCard(
             title="ПОВТОРЕНИЯ",
             value="0",
             description="Засчитано за подход",
-            accent=True,
         )
         self.phase_card = MetricCard(
             title="ТЕКУЩАЯ ФАЗА",
             value="Ожидание",
             description="Фаза движения",
         )
+        self.phase_card.setSizePolicy(
+            QSizePolicy.Policy.Preferred,
+            QSizePolicy.Policy.Maximum,
+        )
+        self.phase_card.layout().setContentsMargins(16, 10, 16, 10)
+        self.phase_card.layout().setSpacing(2)
         self.phase_card.value_label.setStyleSheet(
-            "color: #F1F3F4; font-size: 14pt; font-weight: 700;"
+            "color: #F4F3FF; font-size: 15pt; font-weight: 800;"
         )
-        self.error_card = MetricCard(
-            title="ТЕХНИКА",
-            value="—",
-            description="Замечания по выполнению",
-        )
-        self.error_card.value_label.setWordWrap(True)
-        self.error_card.setMinimumHeight(120)
-        for card in (
-            self.repetitions_card,
-            self.phase_card,
-            self.error_card,
-        ):
-            card.layout().setContentsMargins(14, 10, 14, 10)
-            card.layout().setSpacing(4)
+
+        self.error_banner = QLabel()
+        self.error_banner.setWordWrap(True)
+        self.error_banner.setMinimumHeight(64)
         self.set_errors([])
+        self.video_widget.add_footer(self.error_banner)
 
         self.status_label = QLabel("Готово к тренировке")
+        self.status_label.setObjectName("StatusPill")
         self.status_label.setWordWrap(True)
-        self.status_label.setStyleSheet(
-            "color: #9AA3A9; font-size: 9pt;"
-        )
+        self.status_label.setMaximumWidth(420)
+        self.status_label.setMinimumWidth(260)
+        self.status_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
         self.start_button = QPushButton("Начать")
         self.start_button.setObjectName("PrimaryButton")
         self.start_button.clicked.connect(self.start_requested.emit)
         self.pause_button = QPushButton("Пауза")
+        self.pause_button.setObjectName("SessionButton")
         self.pause_button.setEnabled(False)
         self.pause_button.clicked.connect(self.pause_requested.emit)
         self.stop_button = QPushButton("Завершить")
@@ -105,25 +104,24 @@ class TrainingView(QWidget):
         self.stop_button.clicked.connect(self.stop_requested.emit)
 
         self.diagnostics_panel = DiagnosticsPanel()
-        self.diagnostics_panel.setMinimumHeight(100)
-        self.diagnostics_panel.setMaximumHeight(210)
+        self.diagnostics_panel.setMinimumHeight(150)
+        self.diagnostics_panel.setMaximumHeight(320)
+        self.exercise_combo.setObjectName("ExerciseCombo")
         self._build_layout()
         self._on_source_changed(self.source_combo.currentIndex())
 
     def _build_layout(self):
         root_layout = QVBoxLayout(self)
-        root_layout.setContentsMargins(28, 24, 28, 20)
-        root_layout.setSpacing(18)
+        root_layout.setContentsMargins(24, 18, 24, 18)
+        root_layout.setSpacing(12)
 
         header_layout = QHBoxLayout()
         title_label = QLabel("Тренировка")
-        title_label.setStyleSheet(
-            "color: #F1F3F4; font-size: 22pt; font-weight: 700;"
-        )
+        title_label.setObjectName("PageTitle")
         subtitle_label = QLabel("Контроль техники выполнения упражнений")
-        subtitle_label.setStyleSheet("color: #737B80; font-size: 9pt;")
+        subtitle_label.setObjectName("Muted")
         title_layout = QVBoxLayout()
-        title_layout.setSpacing(3)
+        title_layout.setSpacing(0)
         title_layout.addWidget(title_label)
         title_layout.addWidget(subtitle_label)
         header_layout.addLayout(title_layout)
@@ -131,65 +129,38 @@ class TrainingView(QWidget):
         header_layout.addWidget(self.status_label)
         root_layout.addLayout(header_layout)
 
+        toolbar_layout = QHBoxLayout()
+        toolbar_layout.setSpacing(8)
+        toolbar_layout.addWidget(self.source_combo)
+        toolbar_layout.addWidget(self.camera_combo)
+        toolbar_layout.addWidget(self.refresh_cameras_button)
+        toolbar_layout.addWidget(self.video_file_button)
+        toolbar_layout.addWidget(self.video_file_label, 1)
+        toolbar_layout.addStretch()
+        toolbar_layout.addWidget(self.exercise_combo)
+        root_layout.addLayout(toolbar_layout)
+
         content_layout = QHBoxLayout()
-        content_layout.setSpacing(20)
-        left_layout = QVBoxLayout()
-        left_layout.setSpacing(12)
-        source_layout = QHBoxLayout()
-        source_layout.setSpacing(10)
-        source_label = QLabel("Источник")
-        source_label.setStyleSheet("color: #9AA3A9;")
-        exercise_label = QLabel("Упражнение")
-        exercise_label.setStyleSheet("color: #9AA3A9;")
-        source_layout.addWidget(source_label)
-        source_layout.addWidget(self.source_combo)
-        source_layout.addSpacing(8)
-        source_layout.addWidget(exercise_label)
-        source_layout.addWidget(self.exercise_combo)
-        source_layout.addStretch()
-        left_layout.addLayout(source_layout)
+        content_layout.setSpacing(16)
+        content_layout.addWidget(self.video_widget, 1)
 
-        source_options_layout = QHBoxLayout()
-        source_options_layout.setSpacing(8)
-        source_options_layout.addWidget(self.camera_combo)
-        source_options_layout.addWidget(self.refresh_cameras_button)
-        source_options_layout.addWidget(self.video_file_button)
-        source_options_layout.addWidget(self.video_file_label, 1)
-        source_options_layout.addStretch()
-        left_layout.addLayout(source_options_layout)
-        left_layout.addWidget(self.video_widget, 1)
-
-        right_layout = QVBoxLayout()
-        right_layout.setSpacing(14)
-        metrics_title = QLabel("ПОКАЗАТЕЛИ ПОДХОДА")
-        metrics_title.setStyleSheet(
-            "color: #737B80; font-size: 8pt; font-weight: 700; letter-spacing: 1px;"
-        )
-        right_layout.addWidget(metrics_title)
-        metrics_layout = QHBoxLayout()
-        metrics_layout.setSpacing(10)
-        metrics_layout.addWidget(self.repetitions_card, 1)
-        metrics_layout.addWidget(self.phase_card, 1)
-        right_layout.addLayout(metrics_layout)
-        right_layout.addWidget(self.error_card)
-        controls_title = QLabel("УПРАВЛЕНИЕ")
-        controls_title.setStyleSheet(
-            "color: #737B80; font-size: 8pt; font-weight: 700; letter-spacing: 1px;"
-        )
-        right_layout.addSpacing(8)
-        right_layout.addWidget(controls_title)
+        right_panel = QWidget()
+        right_panel.setFixedWidth(270)
+        right_layout = QVBoxLayout(right_panel)
+        right_layout.setContentsMargins(0, 0, 0, 0)
+        right_layout.setSpacing(12)
+        right_layout.addWidget(self.repetitions_card)
+        right_layout.addWidget(self.phase_card)
+        right_layout.addStretch()
         right_layout.addWidget(self.start_button)
         session_buttons_layout = QHBoxLayout()
         session_buttons_layout.setSpacing(10)
         session_buttons_layout.addWidget(self.pause_button)
         session_buttons_layout.addWidget(self.stop_button)
         right_layout.addLayout(session_buttons_layout)
-        right_layout.addStretch()
 
-        content_layout.addLayout(left_layout, 3)
-        content_layout.addLayout(right_layout, 2)
+        content_layout.addWidget(right_panel)
         root_layout.addLayout(content_layout, 1)
-        root_layout.addWidget(self.diagnostics_panel)
 
     def _on_source_changed(self, index):
         source_mode = self.source_combo.itemData(index)
@@ -257,11 +228,20 @@ class TrainingView(QWidget):
         self.phase_card.set_value(phase_name)
 
     def set_errors(self, messages):
-        text = "\n".join(f"⚠ {message}" for message in messages)
-        color = "#FF5C5C" if messages else "#C5F36A"
-        self.error_card.set_value(text or "—")
-        self.error_card.value_label.setStyleSheet(
-            f"color: {color}; font-size: 12pt; font-weight: 700;"
+        if messages:
+            text = "\n".join(f"⚠ {message}" for message in messages)
+            colors = ("#FF8298", "#3A1430", "#FF4F6D")
+            size = "13pt"
+        else:
+            text = "Техника: замечаний нет"
+            colors = ("#A5A3CF", "#1B1C3A", "#34356A")
+            size = "11pt"
+
+        self.error_banner.setText(text)
+        self.error_banner.setStyleSheet(
+            f"color: {colors[0]}; background-color: {colors[1]}; "
+            f"border: 1px solid {colors[2]}; border-radius: 16px; "
+            f"padding: 8px 16px; font-size: {size}; font-weight: 700;"
         )
 
     def set_status(self, message):

@@ -7,6 +7,7 @@ DEFAULTS = {
     "count_voice_step": 5,
     "count_reps_with_errors": True,
     "confirmation_sec": 0.3,
+    "sidebar_collapsed": False,
 }
 
 LIMITS = {

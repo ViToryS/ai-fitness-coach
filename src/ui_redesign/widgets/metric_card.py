@@ -19,15 +19,15 @@ class MetricCard(QFrame):
 
         self.setStyleSheet("""
             QFrame#MetricCard {
-                background-color: #181B1E;
-                border: 1px solid #292D31;
-                border-radius: 12px;
+                background-color: #1B1C3A;
+                border: 1px solid #34356A;
+                border-radius: 20px;
             }
         """)
 
         self.title_label = QLabel(title)
         self.title_label.setStyleSheet("""
-            color: #9AA3A9;
+            color: #A5A3CF;
             font-size: 9pt;
             font-weight: 600;
         """)
@@ -37,9 +37,9 @@ class MetricCard(QFrame):
         self.value_label.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
 
         if accent:
-            value_color = "#C5F36A"
+            value_color = "#9FE8FF"
         else:
-            value_color = "#F1F3F4"
+            value_color = "#F4F3FF"
 
         self.value_label.setStyleSheet(f"""
             color: {value_color};
@@ -50,7 +50,7 @@ class MetricCard(QFrame):
         self.description_label = QLabel(description)
         self.description_label.setWordWrap(True)
         self.description_label.setStyleSheet("""
-            color: #737B80;
+            color: #A5A3CF;
             font-size: 9pt;
         """)
 

@@ -1,76 +1,172 @@
+COLORS = {
+    "background": "#0E0F24",
+    "glow_violet": "#3B2A7A",
+    "glow_teal": "#0F5C73",
+    "sidebar": "#15162F",
+    "surface": "#1B1C3A",
+    "surface_secondary": "#26215A",
+    "surface_hover": "#2A2B50",
+    "border": "#3A3B68",
+    "text": "#F4F3FF",
+    "text_secondary": "#BDBBE0",
+    "text_muted": "#A5A3CF",
+    "accent": "#7B5CFF",
+    "accent_end": "#2F86D6",
+    "teal": "#62E6C4",
+    "cyan": "#9FE8FF",
+    "danger": "#FF4F6D",
+    "danger_text": "#FF8298",
+    "danger_surface": "#3A1430",
+}
 
 APP_STYLE = """
-QMainWindow, QWidget {
-    background-color: #111315;
-    color: #F1F3F4;
+QMainWindow, QDialog {
+    background-color: #0E0F24;
+}
+
+QWidget {
+    background: transparent;
+    color: #F4F3FF;
     font-family: "Segoe UI";
     font-size: 10pt;
 }
 
-QWidget#Sidebar {
-    background-color: #181B1E;
-    border-right: 1px solid #292D31;
+QFrame#Sidebar {
+    background-color: #15162F;
+    border: none;
+    border-right: 1px solid #2B2C56;
 }
 
-QLabel {
-    background: transparent;
+QLabel#PageTitle {
+    font-size: 21pt;
+    font-weight: 800;
+}
+
+QLabel#Muted {
+    color: #A5A3CF;
+}
+
+QLabel#StatusPill {
+    background-color: #1B1C3A;
+    border: 1px solid #34356A;
+    border-radius: 14px;
+    color: #9FE8FF;
+    padding: 6px 14px;
 }
 
 QPushButton {
-    background-color: #252A2E;
-    color: #F1F3F4;
-    border: 1px solid #343A40;
-    border-radius: 8px;
+    background-color: #1B1C3A;
+    color: #F4F3FF;
+    border: 1px solid #3A3B68;
+    border-radius: 12px;
     padding: 9px 16px;
     font-weight: 600;
 }
 
 QPushButton:hover {
-    background-color: #30373C;
-    border-color: #485158;
+    background-color: #2A2B50;
+    border-color: #5A5C99;
 }
 
 QPushButton:pressed {
-    background-color: #202428;
+    background-color: #191A36;
 }
 
 QPushButton:disabled {
-    color: #737B80;
-    background-color: #1B1F22;
-    border-color: #292D31;
+    color: #77769E;
+    background-color: #191A36;
+    border-color: #2B2C56;
 }
 
 QPushButton#PrimaryButton {
-    background-color: #C5F36A;
-    color: #171B12;
+    background-color: qlineargradient(x1:0, y1:0, x2:1, y2:0,
+        stop:0 #7B5CFF, stop:1 #2F86D6);
+    color: #FFFFFF;
     border: none;
+    border-radius: 22px;
+    min-height: 26px;
+    font-weight: 700;
 }
 
-QPushButton#PrimaryButton:hover {
-    background-color: #D3FF7D;
+QPushButton#PrimaryButton:disabled {
+    background-color: #2A2B50;
+    color: #9C9AC4;
 }
 
-QPushButton#PrimaryButton:pressed {
-    background-color: #A9D94F;
+QPushButton#SessionButton {
+    border-radius: 22px;
+    min-height: 24px;
 }
 
 QPushButton#DangerButton {
-    background-color: #382326;
-    color: #FF8585;
-    border: 1px solid #603438;
+    background-color: transparent;
+    color: #FF8298;
+    border: 1px solid #FF4F6D;
+    border-radius: 22px;
+    min-height: 24px;
+}
+
+QPushButton#DangerButton:hover {
+    background-color: #3A1430;
+}
+
+QPushButton#DangerButton:disabled {
+    color: #77769E;
+    border-color: #3A3B68;
+}
+
+QPushButton#NavigationButton {
+    background-color: transparent;
+    color: #BDBBE0;
+    border: none;
+    border-radius: 12px;
+    text-align: left;
+    padding: 9px 12px;
+}
+
+QPushButton#NavigationButton:hover {
+    background-color: #222347;
+    color: #F4F3FF;
+}
+
+QPushButton#NavigationButton:checked {
+    background-color: qlineargradient(x1:0, y1:0, x2:1, y2:0,
+        stop:0 #7B5CFF, stop:1 #2F86D6);
+    color: #FFFFFF;
+    font-weight: 700;
+}
+
+QPushButton#SidebarToggle {
+    background-color: transparent;
+    border: none;
+    padding: 6px;
+}
+
+QPushButton#SidebarToggle:hover {
+    background-color: #222347;
 }
 
 QComboBox {
-    background-color: #202428;
-    color: #F1F3F4;
-    border: 1px solid #343A40;
-    border-radius: 8px;
+    background-color: #1B1C3A;
+    color: #F4F3FF;
+    border: 1px solid #3A3B68;
+    border-radius: 12px;
     padding: 8px 12px;
     min-height: 20px;
 }
 
 QComboBox:hover {
-    border-color: #59636A;
+    border-color: #7B5CFF;
+}
+
+QComboBox:disabled {
+    color: #8B8AB5;
+}
+
+QComboBox#ExerciseCombo {
+    background-color: #26215A;
+    border-color: #7B5CFF;
+    font-weight: 700;
 }
 
 QComboBox::drop-down {
@@ -79,33 +175,46 @@ QComboBox::drop-down {
 }
 
 QComboBox QAbstractItemView {
-    background-color: #202428;
-    color: #F1F3F4;
-    border: 1px solid #343A40;
-    selection-background-color: #343D32;
-    selection-color: #C5F36A;
+    background-color: #1B1C3A;
+    color: #F4F3FF;
+    border: 1px solid #3A3B68;
+    selection-background-color: #3A2F85;
+    selection-color: #FFFFFF;
     padding: 4px;
+}
+
+QSlider::groove:horizontal {
+    height: 6px;
+    border-radius: 3px;
+    background: #2A2B50;
+}
+
+QSlider::sub-page:horizontal {
+    border-radius: 3px;
+    background: #7B5CFF;
+}
+
+QSlider::handle:horizontal {
+    width: 16px;
+    margin: -5px 0;
+    border-radius: 8px;
+    background: #F4F3FF;
 }
 
 QScrollArea {
     border: none;
-    background: transparent;
 }
 
 QScrollBar:vertical {
-    background: #181B1E;
+    background: transparent;
     width: 8px;
     margin: 0;
 }
 
 QScrollBar::handle:vertical {
-    background: #454D52;
+    background: #4A4B80;
     border-radius: 4px;
     min-height: 24px;
-}
-
-QScrollBar::handle:vertical:hover {
-    background: #626D73;
 }
 
 QScrollBar::add-line:vertical,
@@ -113,29 +222,18 @@ QScrollBar::sub-line:vertical {
     height: 0;
 }
 
+QScrollBar::add-page:vertical,
+QScrollBar::sub-page:vertical {
+    background: transparent;
+}
+
 QToolTip {
-    background-color: #252A2E;
-    color: #F1F3F4;
-    border: 1px solid #454D52;
+    background-color: #1B1C3A;
+    color: #F4F3FF;
+    border: 1px solid #5A5C99;
     padding: 6px;
 }
 """
-
-COLORS = {
-    "background": "#111315",
-    "surface": "#181B1E",
-    "surface_secondary": "#202428",
-    "surface_hover": "#30373C",
-    "border": "#343A40",
-    "text": "#F1F3F4",
-    "text_secondary": "#9AA3A9",
-    "text_muted": "#737B80",
-    "accent": "#C5F36A",
-    "accent_hover": "#D3FF7D",
-    "danger": "#FF8585",
-    "warning": "#F2C66D",
-    "success": "#A8DF75",
-}
 
 
 def get_app_style():

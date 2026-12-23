@@ -12,16 +12,16 @@ class PlaceholderView(QWidget):
         content_frame = QFrame()
         content_frame.setStyleSheet("""
             QFrame {
-                background-color: #181B1E;
-                border: 1px solid #292D31;
-                border-radius: 14px;
+                background-color: #1B1C3A;
+                border: 1px solid #34356A;
+                border-radius: 22px;
             }
         """)
 
         title_label = QLabel(title)
         title_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         title_label.setStyleSheet("""
-            color: #F1F3F4;
+            color: #F4F3FF;
             font-size: 24pt;
             font-weight: 700;
             border: none;
@@ -32,7 +32,7 @@ class PlaceholderView(QWidget):
         description_label.setWordWrap(True)
         description_label.setMaximumWidth(460)
         description_label.setStyleSheet("""
-            color: #9AA3A9;
+            color: #A5A3CF;
             font-size: 11pt;
             border: none;
         """)
@@ -40,7 +40,7 @@ class PlaceholderView(QWidget):
         status_label = QLabel("Раздел находится в разработке")
         status_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         status_label.setStyleSheet("""
-            color: #C5F36A;
+            color: #9FE8FF;
             font-size: 9pt;
             font-weight: 600;
             border: none;

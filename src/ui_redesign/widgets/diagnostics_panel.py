@@ -9,15 +9,15 @@ class DiagnosticsPanel(QFrame):
         self.setObjectName("DiagnosticsPanel")
         self.setStyleSheet("""
             QFrame#DiagnosticsPanel {
-                background-color: #181B1E;
-                border: 1px solid #292D31;
-                border-radius: 10px;
+                background-color: #1B1C3A;
+                border: 1px solid #34356A;
+                border-radius: 18px;
             }
         """)
 
         self.title_label = QLabel("ДИАГНОСТИКА")
         self.title_label.setStyleSheet("""
-            color: #737B80;
+            color: #A5A3CF;
             font-size: 8pt;
             font-weight: 700;
             letter-spacing: 1px;
@@ -30,16 +30,16 @@ class DiagnosticsPanel(QFrame):
         self.log_output.setStyleSheet("""
             QPlainTextEdit {
                 background-color: transparent;
-                color: #9AA3A9;
+                color: #BDBBE0;
                 border: none;
                 font-family: Consolas;
                 font-size: 9pt;
-                selection-background-color: #343D32;
+                selection-background-color: #3A2F85;
             }
         """)
 
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(14, 12, 14, 12)
+        layout.setContentsMargins(10, 10, 6, 8)
         layout.setSpacing(8)
         layout.addWidget(self.title_label)
         layout.addWidget(self.log_output)

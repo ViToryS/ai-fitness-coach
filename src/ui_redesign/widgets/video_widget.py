@@ -1,7 +1,7 @@
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QImage, QPixmap
-from PySide6.QtWidgets import QFrame, QLabel, QVBoxLayout
+from PySide6.QtWidgets import QFrame, QLabel, QSizePolicy, QVBoxLayout
 
 
 class VideoWidget(QFrame):
@@ -11,30 +11,39 @@ class VideoWidget(QFrame):
         self.setObjectName("VideoWidget")
         self.setStyleSheet("""
             QFrame#VideoWidget {
-                background-color: #080A0B;
-                border: 1px solid #292D31;
-                border-radius: 12px;
+                background-color: #111226;
+                border: 1px solid #34356A;
+                border-radius: 24px;
             }
         """)
 
         self.video_label = QLabel()
         self.video_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.video_label.setMinimumSize(320, 320)
+        self.video_label.setMinimumSize(320, 240)
         self.video_label.setStyleSheet("""
             QLabel {
                 background-color: transparent;
-                color: #737B80;
+                color: #A5A3CF;
                 border: none;
                 font-size: 11pt;
             }
         """)
         self.video_label.setText("Видео не запущено")
 
+        self.video_label.setSizePolicy(
+            QSizePolicy.Policy.Ignored,
+            QSizePolicy.Policy.Ignored,
+        )
+
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.addWidget(self.video_label)
+        layout.setContentsMargins(10, 10, 10, 10)
+        layout.setSpacing(8)
+        layout.addWidget(self.video_label, 1)
 
         self.current_pixmap = None
+
+    def add_footer(self, widget):
+        self.layout().addWidget(widget)
 
     def set_frame(self, frame):
         if frame is None:
