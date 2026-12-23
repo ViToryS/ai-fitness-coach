@@ -23,6 +23,24 @@ class ExerciseAnalyzer:
             if callable(setter):
                 setter(landmarks)
 
+    def set_confirmation_sec(self, value: float) -> None:
+        for analyzer in self._analyzers:
+            technique = getattr(analyzer, "technique_analyzer", None)
+
+            if technique is not None:
+                technique.set_confirmation_sec(value)
+
+    def highlight_aliases(self) -> dict:
+        aliases = {}
+
+        for analyzer in self._analyzers:
+            getter = getattr(analyzer, "highlight_aliases", None)
+
+            if callable(getter):
+                aliases.update(getter())
+
+        return aliases
+
     def update(self, landmarks, frame_shape) -> list[AnalysisEvent]:
         events = []
 

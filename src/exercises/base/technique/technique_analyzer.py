@@ -49,6 +49,15 @@ class TechniqueAnalyzer:
         for rule in self.rules:
             self._states[rule["id"]] = TechniqueCheckState()
 
+    def set_confirmation_sec(self, value: float):
+        self._validate_non_negative_number(value, "confirmation_sec")
+        self.rules = tuple(
+            {**rule, "confirmation_sec": value}
+            if rule.get("evaluation_mode") == "continuous"
+            else rule
+            for rule in self.rules
+        )
+
     def _validate_rules(self):
         if not isinstance(self.rules, tuple):
             raise ValueError("Правила проверок должны быть последовательностью")

@@ -16,6 +16,7 @@ from src.ui_redesign.controllers.training_controller import (
 )
 from src.ui_redesign.styles.theme import get_app_style
 from src.ui_redesign.views.placeholder_view import PlaceholderView
+from src.ui_redesign.views.settings_view import SettingsView
 from src.ui_redesign.views.training_view import TrainingView
 
 
@@ -58,10 +59,7 @@ class MainWindow(QMainWindow):
             "Статистика",
             "Здесь будут отображаться результаты тренировок и динамика прогресса."
         )
-        self.settings_view = PlaceholderView(
-            "Настройки",
-            "Здесь будут доступны параметры приложения и настройки упражнений."
-        )
+        self.settings_view = SettingsView()
 
         self.pages.addWidget(self.training_view)
         self.pages.addWidget(self.statistics_view)

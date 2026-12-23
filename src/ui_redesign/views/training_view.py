@@ -68,11 +68,24 @@ class TrainingView(QWidget):
             value="Ожидание",
             description="Фаза движения",
         )
-        self.phase_card.setMinimumHeight(230)
-        self.phase_card.value_label.setMinimumHeight(110)
         self.phase_card.value_label.setStyleSheet(
-            "color: #F1F3F4; font-size: 22pt; font-weight: 700;"
+            "color: #F1F3F4; font-size: 14pt; font-weight: 700;"
         )
+        self.error_card = MetricCard(
+            title="ТЕХНИКА",
+            value="—",
+            description="Замечания по выполнению",
+        )
+        self.error_card.value_label.setWordWrap(True)
+        self.error_card.setMinimumHeight(120)
+        for card in (
+            self.repetitions_card,
+            self.phase_card,
+            self.error_card,
+        ):
+            card.layout().setContentsMargins(14, 10, 14, 10)
+            card.layout().setSpacing(4)
+        self.set_errors([])
 
         self.status_label = QLabel("Готово к тренировке")
         self.status_label.setWordWrap(True)
@@ -92,7 +105,7 @@ class TrainingView(QWidget):
         self.stop_button.clicked.connect(self.stop_requested.emit)
 
         self.diagnostics_panel = DiagnosticsPanel()
-        self.diagnostics_panel.setMinimumHeight(140)
+        self.diagnostics_panel.setMinimumHeight(100)
         self.diagnostics_panel.setMaximumHeight(210)
         self._build_layout()
         self._on_source_changed(self.source_combo.currentIndex())
@@ -153,8 +166,12 @@ class TrainingView(QWidget):
             "color: #737B80; font-size: 8pt; font-weight: 700; letter-spacing: 1px;"
         )
         right_layout.addWidget(metrics_title)
-        right_layout.addWidget(self.repetitions_card)
-        right_layout.addWidget(self.phase_card)
+        metrics_layout = QHBoxLayout()
+        metrics_layout.setSpacing(10)
+        metrics_layout.addWidget(self.repetitions_card, 1)
+        metrics_layout.addWidget(self.phase_card, 1)
+        right_layout.addLayout(metrics_layout)
+        right_layout.addWidget(self.error_card)
         controls_title = QLabel("УПРАВЛЕНИЕ")
         controls_title.setStyleSheet(
             "color: #737B80; font-size: 8pt; font-weight: 700; letter-spacing: 1px;"
@@ -162,8 +179,11 @@ class TrainingView(QWidget):
         right_layout.addSpacing(8)
         right_layout.addWidget(controls_title)
         right_layout.addWidget(self.start_button)
-        right_layout.addWidget(self.pause_button)
-        right_layout.addWidget(self.stop_button)
+        session_buttons_layout = QHBoxLayout()
+        session_buttons_layout.setSpacing(10)
+        session_buttons_layout.addWidget(self.pause_button)
+        session_buttons_layout.addWidget(self.stop_button)
+        right_layout.addLayout(session_buttons_layout)
         right_layout.addStretch()
 
         content_layout.addLayout(left_layout, 3)
@@ -235,6 +255,14 @@ class TrainingView(QWidget):
 
     def set_phase(self, phase_name):
         self.phase_card.set_value(phase_name)
+
+    def set_errors(self, messages):
+        text = "\n".join(f"⚠ {message}" for message in messages)
+        color = "#FF5C5C" if messages else "#C5F36A"
+        self.error_card.set_value(text or "—")
+        self.error_card.value_label.setStyleSheet(
+            f"color: {color}; font-size: 12pt; font-weight: 700;"
+        )
 
     def set_status(self, message):
         self.status_label.setText(message)

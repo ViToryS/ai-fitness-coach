@@ -180,6 +180,8 @@
       "enabled": true,
       "id": "squat_depth",
       "code": "insufficient_depth",
+      "highlight": ["thighs", "shins"],
+      "parameter": "Минимальный угол колена в нижней точке",
       "name": "Недостаточная глубина",
 
       "measurement": "rep_min_angle",
@@ -215,6 +217,8 @@
       "enabled": true,
       "id": "squat_knee_medial_displacement",
       "code": "knee_valgus",
+      "highlight": ["legs"],
+      "parameter": "Смещение колена внутрь (% длины голени)",
       "name": "Колени заваливаются внутрь",
 
       "measurement": "knee_medial_shift_percent",
@@ -265,6 +269,8 @@
       "enabled": true,
       "id": "squat_torso_inclination",
       "code": "excessive_torso_lean",
+      "highlight": ["neck", "torso"],
+      "parameter": "Наклон корпуса от вертикали",
       "name": "Чрезмерный наклон корпуса",
 
       "measurement": "torso_inclination_deg",
@@ -315,6 +321,8 @@
       "enabled": true,
       "id": "squat_heel_lift",
       "code": "heel_lift",
+      "highlight": ["feet"],
+      "parameter": "Подъём пятки (% длины стопы)",
       "name": "Отрыв пяток",
 
       "measurement": "heel_lift_percent",

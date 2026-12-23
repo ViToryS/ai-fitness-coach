@@ -35,6 +35,17 @@ class LungeSessionAnalyzer(RepSessionAnalyzer):
         self._front_min = None
         self._rear_min = None
         self._split_frames = 0
+        self._front_side = None
+
+    def highlight_aliases(self):
+        if self._front_side is None:
+            return {}
+
+        rear = "right" if self._front_side == "left" else "left"
+        return {
+            "front_leg": f"{self._front_side}_leg",
+            "rear_leg": f"{rear}_leg",
+        }
 
     def create_viewpoint_detector(self):
         return SquatViewpointDetector()
@@ -115,12 +126,12 @@ class LungeSessionAnalyzer(RepSessionAnalyzer):
                 measurements["torso_inclination_deg"] = lean
 
         if self.viewpoint == Viewpoint.FRONT:
+            side = self.geometry.front_view_leg(
+                landmarks, self.world_landmarks
+            )
+            self._front_side = side or self._front_side
             inward = self.geometry.knee_inward_percent(
-                landmarks,
-                frame_shape,
-                self.geometry.front_view_leg(
-                    landmarks, self.world_landmarks
-                ),
+                landmarks, frame_shape, side
             )
 
             if inward is not None:
@@ -136,6 +147,7 @@ class LungeSessionAnalyzer(RepSessionAnalyzer):
             return
 
         front, rear = legs
+        self._front_side = front
 
         if max(angles[front], angles[rear]) > self.split_knee_max:
             return

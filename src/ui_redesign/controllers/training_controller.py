@@ -1,6 +1,8 @@
+import time
+from collections import Counter
 from pathlib import Path
 
-from PySide6.QtCore import QObject
+from PySide6.QtCore import QObject, QTimer
 from PySide6.QtWidgets import QFileDialog, QMessageBox
 
 from src.core.camera_utils import get_available_cameras
@@ -9,11 +11,20 @@ from src.exercises.lunge.lunge_exercise import LungeExercise
 from src.exercises.plank.plank_exercise import PlankExercise
 from src.exercises.push_up.push_up_exercise import PushUpExercise
 from src.exercises.squat.squat_exercise import SquatExercise
+from src.infra.app_settings import AppSettings
 from src.infra.config_manager import load_camera_index, save_camera_index
+from src.infra.database import Database
+from src.infra.profile_repository import ProfileRepository
+from src.services.feedback_service import FeedbackService
+from src.services.session_tracker import SessionTracker
 from src.video_experimments_structure.video_manager import VideoManager
 
 
 class TrainingController(QObject):
+    MOVEMENT_PHASES = ("Опускание", "Подъём таза")
+    READY_PHASE = "Исходное положение"
+    ERROR_TEXT_MIN_SEC = 2.0
+
     EXERCISES = {
         "squat": SquatExercise,
         "push_up": PushUpExercise,
@@ -34,9 +45,37 @@ class TrainingController(QObject):
         self.active_errors = {}
         self.current_phase = None
         self.has_error = False
+        self.tracker = None
+        self.shown_errors = {}
+        self.workout_id = None
+        self.database, database_message = self._open_database()
+        self.settings = AppSettings(self.database)
+        self.feedback = FeedbackService(self.settings, self)
+        self.feedback.notice.connect(self.view.add_diagnostic_message)
+        self.poll_timer = QTimer(self)
+        self.poll_timer.setInterval(200)
+        self.poll_timer.timeout.connect(self._poll)
+        window.settings_view.bind(
+            self.settings,
+            {code: factory().name for code, factory in self.EXERCISES.items()},
+        )
+        window.settings_view.test_sound_requested.connect(self.feedback.test)
+        if database_message:
+            self.view.add_diagnostic_message(database_message)
         self._connect_signals()
         self.view.set_exercise_mode(self.view.exercise_combo.currentData())
         self._on_source_mode_changed(self.source_mode)
+
+    @staticmethod
+    def _open_database():
+        try:
+            database = Database()
+            return database, database.warning
+        except Exception as exc:
+            return None, (
+                f"База данных недоступна, настройки и результаты "
+                f"не сохранятся: {exc}"
+            )
 
     def _connect_signals(self):
         self.view.source_mode_changed.connect(self._on_source_mode_changed)
@@ -140,6 +179,7 @@ class TrainingController(QObject):
             if self.is_paused:
                 self.video.resume()
                 self.is_paused = False
+                self.feedback.resume()
                 self.view.set_paused(False)
                 self.view.set_status("Анализ продолжается")
             return
@@ -182,11 +222,24 @@ class TrainingController(QObject):
         self.view.add_diagnostic_message(f"Начат подход: {exercise.name}")
         self.view.add_diagnostic_message(f"Источник: {source_name}")
 
+        rules = ProfileRepository().load_exercise_profile(
+            exercise_code
+        )["technique_checks"]
+        self.tracker = SessionTracker(
+            exercise_code,
+            exercise.name,
+            rules,
+            self.settings.as_dict(),
+        )
+        self.shown_errors.clear()
+        self.view.set_errors([])
+
         manager = VideoManager(
             video_path=self.video_path,
             source_mode=self.source_mode,
             camera_index=camera_index,
             exercise=exercise,
+            confirmation_sec=self.settings["confirmation_sec"],
         )
         self.video = manager
         manager.frame_ready.connect(self.view.set_frame)
@@ -201,6 +254,9 @@ class TrainingController(QObject):
         )
         self.view.set_running(True)
         self.view.set_paused(False)
+        self.window.settings_view.set_locked(True)
+        self.feedback.start()
+        self.poll_timer.start()
         manager.start()
 
     def _toggle_pause(self):
@@ -209,9 +265,11 @@ class TrainingController(QObject):
         if self.is_paused:
             self.video.resume()
             self.is_paused = False
+            self.feedback.resume()
             self.view.set_status("Анализ продолжается")
         else:
             self.video.pause()
+            self.feedback.pause()
             self.is_paused = True
             self.view.set_status("Анализ приостановлен")
         self.view.set_paused(self.is_paused)
@@ -224,6 +282,7 @@ class TrainingController(QObject):
         self.is_paused = False
         if worker.isRunning():
             worker.stop()
+        self._finish_session()
         self.view.set_running(False)
         self.view.set_paused(False)
         self.view.set_phase("Остановлено")
@@ -237,6 +296,7 @@ class TrainingController(QObject):
             return
         self.video = None
         self.is_paused = False
+        self._finish_session()
         self.view.set_running(False)
         self.view.set_paused(False)
         if self.has_error:
@@ -249,39 +309,48 @@ class TrainingController(QObject):
             self.view.add_diagnostic_message("Поток камеры завершён.")
         self._update_start_availability()
 
-    def _refresh_phase_display(self):
-        if self.active_errors:
-            self.view.set_phase("; ".join(self.active_errors.values()))
-        elif self.current_phase is not None:
-            self.view.set_phase(self.current_phase)
-
     def _on_phase(self, phase):
+        if (
+            self.tracker is not None
+            and self.current_phase == self.READY_PHASE
+            and phase in self.MOVEMENT_PHASES
+        ):
+            self.tracker.movement_started()
         self.current_phase = phase
-        self._refresh_phase_display()
+        self.view.set_phase(phase)
         self.view.add_diagnostic_message(f"Фаза: {phase}")
 
     def _on_session_status(self, message, state, countdown):
         if state == "repetition":
-            self.view.set_repetitions(countdown)
-            self.view.add_diagnostic_message(
-                f"Засчитано повторение №{countdown}"
-            )
+            if self.tracker is not None:
+                self._show_repetitions(self.tracker.repetition_performed())
             return
         if state == "hold_time":
             total_time, correct_time = message.split("|", 1)
+            if self.tracker is not None:
+                self.tracker.hold_time(total_time, correct_time)
             self.view.set_hold_time(total_time, correct_time)
             self.view.set_status("Удержание планки")
             return
-        if state == "guidance":
-            self.view.set_status(message)
-            self.view.add_diagnostic_message(message)
-            return
-        if self.active_errors:
-            self._refresh_phase_display()
-        else:
+        if state != "guidance":
             self.view.set_phase(message)
         self.view.set_status(message)
         self.view.add_diagnostic_message(message)
+
+    def _show_repetitions(self, results):
+        for result in results:
+            self.view.set_repetitions(result["total"])
+            self.feedback.repetition(result)
+            if result["counted"]:
+                note = " (с ошибками)" if result["has_errors"] else ""
+                self.view.add_diagnostic_message(
+                    f"Засчитано повторение №{result['total']}{note}"
+                )
+            else:
+                self.view.set_status("Повторение не засчитано: есть ошибки")
+                self.view.add_diagnostic_message(
+                    "Повторение не засчитано: есть ошибки техники"
+                )
 
     def _on_viewpoint(self, viewpoint, count):
         self.view.add_diagnostic_message(
@@ -289,19 +358,97 @@ class TrainingController(QObject):
         )
 
     def _on_technique_error(self, code, message, value, unit, viewpoint):
+        if self.tracker is None:
+            return
+        self.tracker.error_detected(code, message, value, unit)
+        self.feedback.error_detected(code)
         self.active_errors[code] = message
-        self._refresh_phase_display()
+        self.shown_errors[code] = (message, time.monotonic())
+        self._refresh_errors()
         self.view.add_diagnostic_message(
             f"Ошибка техники: {message}. Значение: {value:.1f} {unit}. "
             f"Ракурс: {viewpoint}."
         )
 
     def _on_technique_error_cleared(self, code):
-        if code not in self.active_errors:
+        if self.tracker is None or code not in self.active_errors:
             return
+        self.tracker.error_cleared(code)
+        self.feedback.error_cleared(code)
         self.active_errors.pop(code, None)
-        self._refresh_phase_display()
+        self._refresh_errors()
         self.view.add_diagnostic_message(f"Отклонение устранено: {code}.")
+
+    def _refresh_errors(self):
+        now = time.monotonic()
+        for code, (_, shown_at) in list(self.shown_errors.items()):
+            if (
+                code not in self.active_errors
+                and now - shown_at >= self.ERROR_TEXT_MIN_SEC
+            ):
+                del self.shown_errors[code]
+        self.view.set_errors(
+            [message for message, _ in self.shown_errors.values()]
+        )
+
+    def _poll(self):
+        if self.tracker is None or self.is_paused:
+            return
+        self._show_repetitions(self.tracker.poll())
+        self._refresh_errors()
+
+    def _finish_session(self):
+        tracker = self.tracker
+        if tracker is None:
+            return
+        self._show_repetitions(tracker.poll(force=True))
+        self.tracker = None
+        self.poll_timer.stop()
+        QTimer.singleShot(1000, self._stop_feedback_if_idle)
+        self.active_errors.clear()
+        self.shown_errors.clear()
+        self.view.set_errors([])
+        self.window.settings_view.set_locked(False)
+        if tracker.is_empty:
+            return
+        session = tracker.finish()
+        self._show_summary(session)
+        if self.database is None:
+            return
+        try:
+            self.workout_id = self.database.save_session(
+                session,
+                self.workout_id,
+            )
+            self.view.add_diagnostic_message("Результаты сохранены.")
+        except Exception as exc:
+            self.view.add_diagnostic_message(
+                f"Не удалось сохранить результаты: {exc}"
+            )
+
+    def _stop_feedback_if_idle(self):
+        if self.tracker is None:
+            self.feedback.stop()
+
+    def _show_summary(self, session):
+        counts = Counter(item["name"] for item in session["deviations"])
+        errors = ", ".join(
+            f"{name}: {count}" for name, count in counts.items()
+        )
+        if session["exercise_code"] == "plank":
+            result = (
+                f"удержание {session['hold_sec']} с, "
+                f"правильно {session['correct_hold_sec']} с"
+            )
+        else:
+            result = (
+                f"засчитано {session['rep_count']}, "
+                f"с ошибками {session['reps_with_errors']}"
+            )
+        self.view.add_diagnostic_message(
+            f"Итог: {session['exercise_name']}, {result}. "
+            f"Ошибки: {errors or 'нет'}."
+        )
 
     def _on_error(self, message):
         if self.has_error:
@@ -324,3 +471,5 @@ class TrainingController(QObject):
         self.is_paused = False
         if worker is not None and worker.isRunning():
             worker.stop()
+        self._finish_session()
+        self.feedback.stop()

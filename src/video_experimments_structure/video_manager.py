@@ -11,6 +11,7 @@ import numpy as np
 from PySide6.QtCore import QThread, Signal
 
 from src.core.pose_estimator import PoseEstimator
+from src.core.skeleton_highlight import SkeletonHighlighter
 from src.core.skeleton_visualizer import draw_skeleton
 from src.exercises.base.analysis_event import (
     PhaseChanged,
@@ -21,6 +22,7 @@ from src.exercises.base.analysis_event import (
 )
 from src.exercises.base.exercise import Exercise
 from src.exercises.squat.squat_exercise import SquatExercise
+from src.infra.profile_repository import ProfileRepository
 
 
 class PoseWorker(QThread):
@@ -32,10 +34,11 @@ class PoseWorker(QThread):
     technique_error_ready = Signal(str, str, float, str, str)
     technique_error_cleared = Signal(str)
 
-    def __init__(self, exercise: Exercise):
+    def __init__(self, exercise: Exercise, confirmation_sec: float = 0.3):
         super().__init__()
 
         self.exercise = exercise
+        self.confirmation_sec = confirmation_sec
         self._condition = threading.Condition()
         self._latest_frame = None
         self._latest_timestamp_ms = None
@@ -70,6 +73,12 @@ class PoseWorker(QThread):
                 visibility_threshold=self.exercise.landmark_hold_threshold,
             )
             analyzer = self.exercise.create_analyzer()
+            analyzer.set_confirmation_sec(self.confirmation_sec)
+            highlighter = SkeletonHighlighter(
+                ProfileRepository().load_exercise_profile(
+                    self.exercise.id
+                )["technique_checks"]
+            )
 
             last_phase = None
 
@@ -111,6 +120,14 @@ class PoseWorker(QThread):
                         self.phase_ready.emit(phase_name)
                         last_phase = phase_name
 
+                events = sorted(
+                    events,
+                    key=lambda item: (
+                        isinstance(item, SessionStatusChanged)
+                        and item.state == "repetition"
+                    ),
+                )
+
                 for event in events:
                     if isinstance(event, PhaseChanged):
                         phase_name = event.phase.name
@@ -133,6 +150,10 @@ class PoseWorker(QThread):
                         )
 
                     elif isinstance(event, TechniqueErrorDetected):
+                        highlighter.detected(
+                            event.code,
+                            analyzer.highlight_aliases(),
+                        )
                         self.technique_error_ready.emit(
                             event.code,
                             event.message,
@@ -142,6 +163,7 @@ class PoseWorker(QThread):
                         )
 
                     elif isinstance(event, TechniqueErrorCleared):
+                        highlighter.cleared(event.code)
                         self.technique_error_cleared.emit(
                             event.code,
                         )
@@ -151,6 +173,7 @@ class PoseWorker(QThread):
                         frame,
                         landmarks,
                         visibility_threshold=0.6,
+                        error_segments=highlighter.segments(),
                     )
 
                 self.frame_ready.emit(frame)
@@ -193,6 +216,7 @@ class VideoManager(QThread):
         source_mode: str = "video",
         camera_index: int = 0,
         exercise: Optional[Exercise] = None,
+        confirmation_sec: float = 0.3,
     ):
         super().__init__()
 
@@ -209,6 +233,7 @@ class VideoManager(QThread):
         )
         self.camera_index = camera_index
         self.exercise = exercise or SquatExercise()
+        self.confirmation_sec = confirmation_sec
 
         self.cap: Optional[cv2.VideoCapture] = None
         self.pose_worker: Optional[PoseWorker] = None
@@ -288,7 +313,10 @@ class VideoManager(QThread):
             frame_index = 0
             consecutive_camera_errors = 0
 
-            self.pose_worker = PoseWorker(self.exercise)
+            self.pose_worker = PoseWorker(
+                self.exercise,
+                self.confirmation_sec,
+            )
 
             self.pose_worker.frame_ready.connect(
                 self.frame_ready

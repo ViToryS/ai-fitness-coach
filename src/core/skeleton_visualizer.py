@@ -1,4 +1,4 @@
-﻿import cv2
+import cv2
 import numpy as np
 
 POSE_CONNECTIONS = [
@@ -21,8 +21,11 @@ POSE_CONNECTIONS = [
 ]
 
 COLOR_POINT = (0, 255, 0)
-COLOR_LINE = (0, 255, 255)
-COLOR_LOW_CONF = (0, 0, 255)
+COLOR_LINE = (0, 220, 0)
+COLOR_LOW_CONF = (150, 150, 150)
+COLOR_ERROR = (0, 0, 255)
+
+ERROR_VISIBILITY_THRESHOLD = 0.3
 
 
 def draw_skeleton(
@@ -31,6 +34,7 @@ def draw_skeleton(
     visibility_threshold: float = 0.6,
     point_radius: int = 4,
     line_thickness: int = 2,
+    error_segments=(),
 ) -> np.ndarray:
 
     h, w = frame_bgr.shape[:2]
@@ -47,8 +51,8 @@ def draw_skeleton(
         if vis[start] >= visibility_threshold and vis[end] >= visibility_threshold:
             cv2.line(
                 frame_bgr,
-                tuple(pts[start]),
-                tuple(pts[end]),
+                tuple(map(int, pts[start])),
+                tuple(map(int, pts[end])),
                 COLOR_LINE,
                 line_thickness,
                 cv2.LINE_AA,
@@ -58,9 +62,35 @@ def draw_skeleton(
         color = COLOR_POINT if vis[i] >= visibility_threshold else COLOR_LOW_CONF
         cv2.circle(
             frame_bgr,
-            tuple(pts[i]),
+            tuple(map(int, pts[i])),
             point_radius,
             color,
+            -1,
+            cv2.LINE_AA,
+        )
+
+    error_joints = set()
+
+    for start, end in error_segments:
+        if min(vis[start], vis[end]) < ERROR_VISIBILITY_THRESHOLD:
+            continue
+
+        cv2.line(
+            frame_bgr,
+            tuple(map(int, pts[start])),
+            tuple(map(int, pts[end])),
+            COLOR_ERROR,
+            line_thickness * 3,
+            cv2.LINE_AA,
+        )
+        error_joints.update((start, end))
+
+    for i in error_joints:
+        cv2.circle(
+            frame_bgr,
+            tuple(map(int, pts[i])),
+            point_radius * 2,
+            COLOR_ERROR,
             -1,
             cv2.LINE_AA,
         )
