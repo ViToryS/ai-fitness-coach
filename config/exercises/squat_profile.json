@@ -178,6 +178,77 @@
   "technique_checks": [
     {
       "enabled": true,
+      "id": "squat_excessive_depth",
+      "code": "excessive_depth",
+      "highlight": [
+        "thighs",
+        "shins"
+      ],
+      "parameter": "Минимальный угол колена в нижней точке",
+      "name": "Слишком глубокое приседание",
+      "measurement": "rep_min_angle",
+      "unit": "degree",
+      "violation": {
+        "operator": "less_than",
+        "value": 70
+      },
+      "message": "Слишком глубокое приседание",
+      "display_hold_sec": 2.5,
+      "measurement_phase": "BOTTOM",
+      "evaluation_trigger": "ASCENT",
+      "evaluation_mode": "single",
+      "evaluation_reset_phases": [
+        "DESCENT",
+        "READY"
+      ],
+      "clear_immediately_phases": [
+        "DESCENT"
+      ],
+      "hold_clear_phases": [
+        "READY"
+      ]
+    },
+    {
+      "enabled": true,
+      "id": "squat_torso_upright",
+      "code": "insufficient_torso_lean",
+      "highlight": [
+        "neck",
+        "torso"
+      ],
+      "parameter": "Наклон корпуса от вертикали",
+      "name": "Корпус слишком вертикален",
+      "measurement": "torso_inclination_deg",
+      "unit": "degree",
+      "violation": {
+        "operator": "less_than",
+        "value": 20
+      },
+      "message": "Корпус слишком вертикален",
+      "display_hold_sec": 2.5,
+      "evaluation_mode": "continuous",
+      "evaluation_phases": [
+        "BOTTOM"
+      ],
+      "evaluation_reset_phases": [
+        "READY"
+      ],
+      "clear_immediately_phases": [],
+      "hold_clear_phases": [
+        "READY"
+      ],
+      "viewpoints": [
+        "side",
+        "diagonal"
+      ],
+      "recovery": {
+        "operator": "greater_than_or_equal",
+        "value": 23
+      },
+      "confirmation_sec": 0.3
+    },
+    {
+      "enabled": true,
       "id": "squat_depth",
       "code": "insufficient_depth",
       "highlight": ["thighs", "shins"],

@@ -9,7 +9,7 @@
   "readiness": {
     "stable_pose_duration_sec": 1.2,
     "angle_range_max_deg": 12.0,
-    "knee_angle_min_deg": 150.0,
+    "knee_angle_min_deg": 165.0,
     "torso_lean_max_deg": 25.0
   },
   "geometry": {
@@ -43,6 +43,74 @@
   "technique_checks": [
     {
       "enabled": true,
+      "id": "lunge_front_excessive",
+      "code": "lunge_front_excessive",
+      "highlight": [
+        "front_leg"
+      ],
+      "parameter": "Минимальный угол переднего колена",
+      "name": "Чрезмерная глубина передней ноги",
+      "measurement": "front_knee_min_angle",
+      "unit": "degree",
+      "violation": {
+        "operator": "less_than",
+        "value": 80
+      },
+      "message": "Чрезмерная глубина передней ноги",
+      "display_hold_sec": 2.5,
+      "measurement_phase": "BOTTOM",
+      "evaluation_trigger": "ASCENT",
+      "evaluation_mode": "single",
+      "evaluation_reset_phases": [
+        "DESCENT",
+        "READY"
+      ],
+      "clear_immediately_phases": [
+        "DESCENT"
+      ],
+      "hold_clear_phases": [
+        "READY"
+      ],
+      "viewpoints": [
+        "side"
+      ]
+    },
+    {
+      "enabled": true,
+      "id": "lunge_rear_excessive",
+      "code": "lunge_rear_excessive",
+      "highlight": [
+        "rear_leg"
+      ],
+      "parameter": "Минимальный угол заднего колена",
+      "name": "Чрезмерная глубина задней ноги",
+      "measurement": "rear_knee_min_angle",
+      "unit": "degree",
+      "violation": {
+        "operator": "less_than",
+        "value": 80
+      },
+      "message": "Чрезмерная глубина задней ноги",
+      "display_hold_sec": 2.5,
+      "measurement_phase": "BOTTOM",
+      "evaluation_trigger": "ASCENT",
+      "evaluation_mode": "single",
+      "evaluation_reset_phases": [
+        "DESCENT",
+        "READY"
+      ],
+      "clear_immediately_phases": [
+        "DESCENT"
+      ],
+      "hold_clear_phases": [
+        "READY"
+      ],
+      "viewpoints": [
+        "side"
+      ]
+    },
+    {
+      "enabled": true,
       "id": "lunge_front_depth",
       "code": "lunge_front_depth",
       "highlight": ["front_leg"],
@@ -68,7 +136,7 @@
       ],
       "violation": {
         "operator": "greater_than",
-        "value": 105
+        "value": 100
       },
       "message": "Недостаточная глубина передней ноги",
       "display_hold_sec": 2.5
@@ -100,7 +168,7 @@
       ],
       "violation": {
         "operator": "greater_than",
-        "value": 115
+        "value": 110
       },
       "message": "Недостаточная глубина задней ноги",
       "display_hold_sec": 2.5
@@ -132,11 +200,11 @@
       ],
       "violation": {
         "operator": "greater_than",
-        "value": 25
+        "value": 20
       },
       "recovery": {
         "operator": "less_than_or_equal",
-        "value": 20
+        "value": 15
       },
       "confirmation_sec": 0.3,
       "display_hold_sec": 2.5,

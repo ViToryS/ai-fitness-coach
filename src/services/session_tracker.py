@@ -1,6 +1,8 @@
 import time
 from datetime import datetime
 
+from src.services.quality import average_score, hold_score, repetition_score
+
 
 def parse_duration(text):
     seconds = 0
@@ -34,6 +36,14 @@ class SessionTracker:
         self.after_rep = {
             rule["code"] for rule in rules if rule.get("after_rep")
         }
+        self.point_rules = {
+            rule["code"]: rule["measurement_phase"]
+            for rule in rules
+            if rule.get("evaluation_mode", "single") == "single"
+        }
+        self._samples = []
+        self._moving = False
+        self.auto_finished = False
         self.settle_sec = 0.8 if self.after_rep else 0.0
         self.started_at = self._now()
         self._started = self._clock()
@@ -77,6 +87,12 @@ class SessionTracker:
 
     def movement_started(self):
         self._current = []
+        self._samples = []
+        self._moving = True
+
+    def sample(self, violating, phase):
+        if self._moving:
+            self._samples.append((self._clock(), phase, tuple(violating)))
 
     def repetition_performed(self) -> list:
         results = self.poll(force=True)
@@ -91,7 +107,10 @@ class SessionTracker:
             "errors": errors,
             "time": self._clock(),
             "ended_at": self._now(),
+            "samples": self._samples,
         }
+        self._samples = []
+        self._moving = False
         return results + self.poll()
 
     def poll(self, force=False) -> list:
@@ -121,6 +140,12 @@ class SessionTracker:
             "has_errors": has_errors,
             "total": self.counted,
             "ended_at": pending["ended_at"],
+            "score": repetition_score(
+                pending["samples"],
+                pending["errors"],
+                self.point_rules,
+                pending["time"],
+            ),
         }
         self.repetitions.append(result)
         return [result]
@@ -132,6 +157,12 @@ class SessionTracker:
     @property
     def is_empty(self):
         return not (self.repetitions or self.hold_sec or self.deviations)
+
+    def average_score(self):
+        if self.exercise_code == "plank":
+            return hold_score(self.hold_sec, self.correct_hold_sec)
+
+        return average_score(rep["score"] for rep in self.repetitions)
 
     def finish(self) -> dict:
         self.poll(force=True)
@@ -154,4 +185,6 @@ class SessionTracker:
             "correct_hold_sec": self.correct_hold_sec,
             "repetitions": self.repetitions,
             "deviations": self.deviations,
+            "avg_score": self.average_score(),
+            "auto_finished": self.auto_finished,
         }

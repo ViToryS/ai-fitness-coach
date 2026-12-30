@@ -49,7 +49,15 @@ class PlankSessionAnalyzer(FrameAnalyzer):
             pose_config["required_landmarks_visibility_min"]
         )
 
-        self.calculator = PlankAngleCalculator(visibility)
+        arm_limits = next(
+            (
+                rule["arm_limits"]
+                for rule in self.profile["technique_checks"]
+                if "arm_limits" in rule
+            ),
+            None,
+        )
+        self.calculator = PlankAngleCalculator(visibility, arm_limits)
         self.phase_algorithm = PlankPhaseAlgorithm(
             clock=self._clock,
             config=self.profile["phase_detection"],

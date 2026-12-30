@@ -21,6 +21,7 @@ from PySide6.QtWidgets import (
 
 from src.infra.app_settings import LIMITS
 from src.infra.profile_repository import ProfileRepository
+from src.ui_redesign.widgets.range_editor import RangeEditor
 
 OPERATORS = {
     "greater_than": "больше",
@@ -113,6 +114,7 @@ class SettingsView(QWidget):
         self.editors = []
         self._build_sound()
         self._build_counting()
+        self._build_ranges()
         self._build_exercises()
         self.layout_.addStretch()
 
@@ -183,10 +185,24 @@ class SettingsView(QWidget):
             "Ошибка фиксируется, если длится дольше",
             self.confirmation_spin,
         )
+
+        self.auto_finish_spin = QSpinBox()
+        self.auto_finish_spin.setRange(*LIMITS["auto_finish_sec"])
+        self.auto_finish_spin.setSuffix(" с")
+        form.addRow(
+            "Завершать подход, если нет движения",
+            self.auto_finish_spin,
+        )
+        self.editors.append(group)
+
+    def _build_ranges(self):
+        group, form = self._group("Допустимые диапазоны углов")
+        self.range_editor = RangeEditor()
+        form.addRow(self.range_editor)
         self.editors.append(group)
 
     def _build_exercises(self):
-        _, form = self._group("Как фиксируются ошибки (только просмотр)")
+        _, form = self._group("Как фиксируются ошибки (по текущим диапазонам)")
 
         self.exercise_combo = QComboBox()
         self.exercise_combo.currentIndexChanged.connect(self._fill_table)
@@ -255,8 +271,27 @@ class SettingsView(QWidget):
             lambda value: self._save("confirmation_sec", round(value, 1))
         )
 
+        self.auto_finish_spin.setValue(int(settings["auto_finish_sec"]))
+        self.auto_finish_spin.valueChanged.connect(
+            lambda value: self._save("auto_finish_sec", value)
+        )
+
         for code, name in exercises.items():
             self.exercise_combo.addItem(name, code)
+
+        self.range_editor.ranges_changed.connect(self._on_ranges_changed)
+        self.range_editor.bind(exercises)
+        self.range_editor.combo.currentIndexChanged.connect(
+            self.exercise_combo.setCurrentIndex
+        )
+
+    def _on_ranges_changed(self, code):
+        index = self.exercise_combo.findData(code)
+
+        if index != self.exercise_combo.currentIndex():
+            self.exercise_combo.setCurrentIndex(index)
+        else:
+            self._fill_table()
 
     def set_locked(self, locked):
         for widget in self.editors:

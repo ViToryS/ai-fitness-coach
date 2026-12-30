@@ -218,6 +218,22 @@ class TrainingView(QWidget):
     def set_repetitions(self, count):
         self.repetitions_card.set_value(count)
 
+    def set_repetition_score(self, score, label):
+        self.repetitions_card.set_description(
+            f"Оценка повторения: {score} — {label}"
+        )
+
+    def set_summary(self, text, color=None):
+        if text is None:
+            self.set_errors([])
+            return
+        self.error_banner.setText(text)
+        self.error_banner.setStyleSheet(
+            f"color: #F4F3FF; background-color: #1B1C3A; "
+            f"border: 2px solid {color or '#34356A'}; border-radius: 16px; "
+            f"padding: 8px 16px; font-size: 11pt; font-weight: 700;"
+        )
+
     def set_hold_time(self, total_time, correct_time):
         self.repetitions_card.set_value(total_time)
         self.repetitions_card.set_description(

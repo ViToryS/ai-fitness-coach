@@ -24,8 +24,16 @@ class PlankAngleCalculator:
         },
     }
 
-    def __init__(self, visibility_threshold: float = VISIBILITY_THRESHOLD):
+    def __init__(
+        self,
+        visibility_threshold: float = VISIBILITY_THRESHOLD,
+        arm_limits: dict | None = None,
+    ):
         self.visibility_threshold = float(visibility_threshold)
+        limits = arm_limits or {}
+        self.elbow_min = float(limits.get("elbow_min", 80.0))
+        self.elbow_max = float(limits.get("elbow_max", 100.0))
+        self.tilt_max = float(limits.get("tilt_max", 20.0))
 
     def calculate(
         self,
@@ -155,9 +163,9 @@ class PlankAngleCalculator:
             return result
 
         arm_deviation = max(
-            80.0 - elbow_angle,
-            elbow_angle - 100.0,
-            upper_arm_tilt - 20.0,
+            self.elbow_min - elbow_angle,
+            elbow_angle - self.elbow_max,
+            upper_arm_tilt - self.tilt_max,
         )
         result.update(
             {

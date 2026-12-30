@@ -83,6 +83,7 @@
     {
       "enabled": true,
       "id": "plank_arm_position",
+      "arm_limits": {"elbow_min": 80, "elbow_max": 100, "tilt_max": 20},
       "code": "plank_arm_position",
       "highlight": ["arms"],
       "parameter": "Угол локтя и положение локтя под плечом",

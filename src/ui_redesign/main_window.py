@@ -9,7 +9,7 @@ from src.ui_redesign.controllers.training_controller import (
     TrainingController,
 )
 from src.ui_redesign.styles.theme import get_app_style
-from src.ui_redesign.views.placeholder_view import PlaceholderView
+from src.ui_redesign.views.statistics_view import StatisticsView
 from src.ui_redesign.views.settings_view import SettingsView
 from src.ui_redesign.views.training_view import TrainingView
 from src.ui_redesign.widgets.aurora_background import AuroraBackground
@@ -31,6 +31,10 @@ class MainWindow(QMainWindow):
         self._build_ui()
 
         self.training_controller = TrainingController(self)
+        self.statistics_view.bind(self.training_controller.database)
+        self.training_controller.session_saved.connect(
+            self.statistics_view.refresh
+        )
 
         self.sidebar.set_collapsed(
             self.training_controller.settings["sidebar_collapsed"]
@@ -48,10 +52,7 @@ class MainWindow(QMainWindow):
         root_layout.setSpacing(0)
 
         self.training_view = TrainingView()
-        self.statistics_view = PlaceholderView(
-            "Статистика",
-            "Здесь будут отображаться результаты тренировок и динамика прогресса."
-        )
+        self.statistics_view = StatisticsView()
         self.settings_view = SettingsView()
 
         self.sidebar = Sidebar(
@@ -84,6 +85,8 @@ class MainWindow(QMainWindow):
             return
 
         self.current_section = section_id
+        if section_id == "statistics":
+            self.statistics_view.refresh()
         self.pages.setCurrentWidget(sections[section_id])
         self.sidebar.set_active(section_id)
 

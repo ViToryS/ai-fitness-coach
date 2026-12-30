@@ -2,11 +2,19 @@
 import json
 from pathlib import Path
 
+from src.infra.angle_ranges import RangeProfileAdapter
+
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
 
 class ProfileRepository:
+
+    range_store = None
+
+    @classmethod
+    def use_range_store(cls, store):
+        cls.range_store = store
 
     def load_metric_catalog(self) -> dict:
         paths = [
@@ -22,7 +30,43 @@ class ProfileRepository:
             PROJECT_ROOT / f"{exercise_code}_profile.json",
         ]
 
-        return self._load_first_existing(paths)
+        profile = self._load_first_existing(paths)
+        overrides = (
+            self.range_store.load_ranges(exercise_code)
+            if self.range_store is not None
+            else {}
+        )
+        return RangeProfileAdapter().apply(exercise_code, profile, overrides)
+
+    def angle_ranges(self, exercise_code: str) -> list:
+        return RangeProfileAdapter().ranges(
+            exercise_code,
+            self.load_exercise_profile(exercise_code),
+        )
+
+    def save_angle_range(self, exercise_code, key, minimum, maximum) -> str:
+        item = next(
+            item
+            for item in self.angle_ranges(exercise_code)
+            if item.key == key
+        )
+        error = RangeProfileAdapter.validate(
+            (item.lower_limit, item.upper_limit),
+            minimum,
+            maximum,
+        )
+
+        if not error:
+            if self.range_store is None:
+                return "база данных недоступна, значение не сохранено"
+
+            self.range_store.save_range(exercise_code, key, minimum, maximum)
+
+        return error
+
+    def reset_angle_ranges(self, exercise_code: str):
+        if self.range_store is not None:
+            self.range_store.delete_ranges(exercise_code)
 
     @staticmethod
     def _load_first_existing(paths: list[Path]) -> dict:

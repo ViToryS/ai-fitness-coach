@@ -8,6 +8,7 @@ DEFAULTS = {
     "count_reps_with_errors": True,
     "confirmation_sec": 0.3,
     "sidebar_collapsed": False,
+    "auto_finish_sec": 15,
 }
 
 LIMITS = {
@@ -16,6 +17,7 @@ LIMITS = {
     "reminder_interval_sec": (0.0, 30.0),
     "count_voice_step": (2, 20),
     "confirmation_sec": (0.1, 1.0),
+    "auto_finish_sec": (5, 60),
 }
 
 VOICE_MODES = ("off", "every", "every_n")

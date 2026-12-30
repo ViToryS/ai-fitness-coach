@@ -43,6 +43,7 @@ class TechniqueAnalyzer:
 
         self._states = {}
         self.last_evaluations = {}
+        self.violating = set()
 
         self._validate_rules()
 
@@ -254,6 +255,7 @@ class TechniqueAnalyzer:
         measurements: dict,
     ) -> list:
         events = []
+        self.violating = set()
 
         if not isinstance(measurements, dict):
             measurements = {}
@@ -367,6 +369,9 @@ class TechniqueAnalyzer:
 
         value = float(value)
         violation = self._matches(rule["violation"], value)
+
+        if violation:
+            self.violating.add(rule["code"])
 
         self.last_evaluations[rule["id"]] = {
             "value": value,

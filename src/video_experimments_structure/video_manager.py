@@ -33,6 +33,7 @@ class PoseWorker(QThread):
     session_status_ready = Signal(str, str, int)
     technique_error_ready = Signal(str, str, float, str, str)
     technique_error_cleared = Signal(str)
+    quality_ready = Signal(list)
 
     def __init__(self, exercise: Exercise, confirmation_sec: float = 0.3):
         super().__init__()
@@ -120,6 +121,9 @@ class PoseWorker(QThread):
                         self.phase_ready.emit(phase_name)
                         last_phase = phase_name
 
+                if landmarks is not None:
+                    self.quality_ready.emit(analyzer.violating_codes())
+
                 events = sorted(
                     events,
                     key=lambda item: (
@@ -205,6 +209,7 @@ class VideoManager(QThread):
     session_status_ready = Signal(str, str, int)
     technique_error_ready = Signal(str, str, float, str, str)
     technique_error_cleared = Signal(str)
+    quality_ready = Signal(list)
 
     CAMERA_STARTUP_DELAY = 1.0
     CAMERA_STARTUP_ATTEMPTS = 10
@@ -338,6 +343,10 @@ class VideoManager(QThread):
             )
             self.pose_worker.technique_error_cleared.connect(
                 self.technique_error_cleared
+            )
+
+            self.pose_worker.quality_ready.connect(
+                self.quality_ready
             )
 
             self.pose_worker.start()

@@ -1,0 +1,47 @@
+{
+  "squat": [
+    {"key": "ready_knee", "phase": "Исходное положение", "parameter": "Угол колена", "limits": [30, 180],
+     "min": {"path": ["readiness", "initial_knee_angle_2d_deg", "min"]},
+     "max": {"path": ["readiness", "initial_knee_angle_2d_deg", "max"]}},
+    {"key": "bottom_knee", "phase": "Нижняя точка", "parameter": "Угол колена", "limits": [30, 180],
+     "min": {"rule": "squat_excessive_depth"}, "max": {"rule": "squat_depth"}},
+    {"key": "torso_lean", "phase": "Нижняя точка и подъём", "parameter": "Наклон корпуса от вертикали", "limits": [0, 90],
+     "min": {"rule": "squat_torso_upright"}, "max": {"rule": "squat_torso_inclination"}}
+  ],
+  "push_up": [
+    {"key": "top_elbow", "phase": "Верхняя точка", "parameter": "Угол локтя", "limits": [40, 180],
+     "min": {"rule": "push_up_incomplete_arm_extension"}, "max": {"fixed": 180}},
+    {"key": "bottom_elbow", "phase": "Нижняя точка", "parameter": "Угол локтя", "limits": [40, 180],
+     "min": {"rule": "push_up_excessive_depth"}, "max": {"rule": "push_up_insufficient_depth"}},
+    {"key": "body_line", "phase": "Всё движение", "parameter": "Линия плечо–таз–голеностоп", "limits": [90, 180],
+     "min": {"rule": "push_up_hip_alignment"}, "max": {"fixed": 180}},
+    {"key": "elbow_flare", "phase": "Опускание и нижняя точка", "parameter": "Угол между плечом и корпусом", "limits": [0, 180],
+     "min": {"fixed": 0}, "max": {"rule": "push_up_elbows_too_wide"}}
+  ],
+  "plank": [
+    {"key": "elbow", "phase": "Удержание", "parameter": "Угол локтя", "limits": [40, 180],
+     "min": {"rule": "plank_arm_position", "field": ["arm_limits", "elbow_min"]},
+     "max": {"rule": "plank_arm_position", "field": ["arm_limits", "elbow_max"]}},
+    {"key": "arm_tilt", "phase": "Удержание", "parameter": "Отклонение плеча от вертикали", "limits": [0, 90],
+     "min": {"fixed": 0},
+     "max": {"rule": "plank_arm_position", "field": ["arm_limits", "tilt_max"]}},
+    {"key": "body_line", "phase": "Удержание", "parameter": "Линия плечо–таз–голеностоп", "limits": [90, 180],
+     "min": {"rule": "plank_hip_alignment"}, "max": {"fixed": 180}}
+  ],
+  "lunge": [
+    {"key": "ready_knee", "phase": "Исходное положение", "parameter": "Угол коленей", "limits": [30, 180],
+     "min": {"path": ["readiness", "knee_angle_min_deg"]}, "max": {"fixed": 180}},
+    {"key": "front_knee", "phase": "Нижняя точка", "parameter": "Угол переднего колена", "limits": [30, 180],
+     "min": {"rule": "lunge_front_excessive"}, "max": {"rule": "lunge_front_depth"}},
+    {"key": "rear_knee", "phase": "Нижняя точка", "parameter": "Угол заднего колена", "limits": [30, 180],
+     "min": {"rule": "lunge_rear_excessive"}, "max": {"rule": "lunge_rear_depth"}},
+    {"key": "torso_lean", "phase": "Всё движение", "parameter": "Наклон корпуса от вертикали", "limits": [0, 90],
+     "min": {"fixed": 0}, "max": {"rule": "lunge_torso_lean"}}
+  ],
+  "glute_bridge": [
+    {"key": "top_hip", "phase": "Верхняя точка", "parameter": "Угол плечо–таз–колено", "limits": [90, 180],
+     "min": {"rule": "bridge_insufficient_lift"}, "max": {"fixed": 180}},
+    {"key": "overextension", "phase": "Подъём и верхняя точка", "parameter": "Прогиб выше линии плечо–колено", "limits": [0, 90],
+     "min": {"fixed": 0}, "max": {"rule": "bridge_lumbar_overextension"}}
+  ]
+}

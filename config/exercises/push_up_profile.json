@@ -92,6 +92,39 @@
   "technique_checks": [
     {
       "enabled": true,
+      "id": "push_up_excessive_depth",
+      "code": "excessive_push_up_depth",
+      "highlight": [
+        "arms"
+      ],
+      "parameter": "Минимальный угол локтя в нижней точке",
+      "name": "Слишком глубокое опускание",
+      "measurement": "minimum_elbow_angle_deg",
+      "unit": "degree",
+      "violation": {
+        "operator": "less_than",
+        "value": 70
+      },
+      "message": "Слишком глубокое опускание",
+      "display_hold_sec": 2.5,
+      "measurement_phase": "BOTTOM",
+      "evaluation_trigger": "ASCENT",
+      "evaluation_mode": "single",
+      "evaluation_reset_phases": [
+        "DESCENT"
+      ],
+      "clear_immediately_phases": [
+        "DESCENT"
+      ],
+      "hold_clear_phases": [
+        "READY"
+      ],
+      "viewpoints": [
+        "side"
+      ]
+    },
+    {
+      "enabled": true,
       "id": "push_up_incomplete_arm_extension",
       "code": "incomplete_arm_extension",
       "highlight": ["arms"],
@@ -183,11 +216,11 @@
       ],
       "violation": {
         "operator": "less_than",
-        "value": 165.0
+        "value": 160.0
       },
       "recovery": {
         "operator": "greater_than_or_equal",
-        "value": 170.0
+        "value": 165.0
       },
       "confirmation_sec": 0.3,
       "display_hold_sec": 2.5,

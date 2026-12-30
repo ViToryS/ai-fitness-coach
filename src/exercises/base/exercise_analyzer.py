@@ -30,6 +30,17 @@ class ExerciseAnalyzer:
             if technique is not None:
                 technique.set_confirmation_sec(value)
 
+    def violating_codes(self) -> list:
+        codes = set()
+
+        for analyzer in self._analyzers:
+            technique = getattr(analyzer, "technique_analyzer", None)
+
+            if technique is not None:
+                codes.update(technique.violating)
+
+        return sorted(codes)
+
     def highlight_aliases(self) -> dict:
         aliases = {}
 

@@ -5,7 +5,7 @@ from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 BACKUPS_TO_KEEP = 3
 
 SCHEMA = """
@@ -62,11 +62,25 @@ CREATE TABLE IF NOT EXISTS deviations (
     occurred_at TEXT NOT NULL,
     duration_sec REAL
 );
+CREATE TABLE IF NOT EXISTS angle_ranges (
+    exercise_code TEXT NOT NULL,
+    range_key TEXT NOT NULL,
+    min_value REAL NOT NULL,
+    max_value REAL NOT NULL,
+    updated_at TEXT NOT NULL,
+    PRIMARY KEY (exercise_code, range_key)
+);
 CREATE INDEX IF NOT EXISTS idx_workouts_started ON workouts(started_at);
 CREATE INDEX IF NOT EXISTS idx_sets_exercise ON sets(workout_exercise_id);
 CREATE INDEX IF NOT EXISTS idx_repetitions_set ON repetitions(set_id);
 CREATE INDEX IF NOT EXISTS idx_deviations_set ON deviations(set_id);
 """
+
+ADDED_COLUMNS = (
+    ("repetitions", "quality_score", "REAL"),
+    ("sets", "avg_score", "REAL"),
+    ("sets", "auto_finished", "INTEGER NOT NULL DEFAULT 0"),
+)
 
 
 def default_database_path() -> Path:
@@ -113,7 +127,56 @@ class Database:
 
         with self._connect() as connection:
             connection.executescript(SCHEMA)
+            self._add_columns(connection)
             connection.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
+
+    @staticmethod
+    def _add_columns(connection):
+        for table, column, definition in ADDED_COLUMNS:
+            existing = {
+                row[1]
+                for row in connection.execute(f"PRAGMA table_info({table})")
+            }
+
+            if column not in existing:
+                connection.execute(
+                    f"ALTER TABLE {table} ADD COLUMN {column} {definition}"
+                )
+
+    def load_ranges(self, exercise_code: str) -> dict:
+        with self._connect() as connection:
+            rows = connection.execute(
+                "SELECT range_key, min_value, max_value FROM angle_ranges "
+                "WHERE exercise_code = ?",
+                (exercise_code,),
+            ).fetchall()
+
+        return {key: (low, high) for key, low, high in rows}
+
+    def save_range(self, exercise_code, key, minimum, maximum):
+        with self._connect() as connection:
+            connection.execute(
+                "INSERT INTO angle_ranges (exercise_code, range_key, "
+                "min_value, max_value, updated_at) VALUES (?, ?, ?, ?, ?) "
+                "ON CONFLICT(exercise_code, range_key) DO UPDATE SET "
+                "min_value = excluded.min_value, "
+                "max_value = excluded.max_value, "
+                "updated_at = excluded.updated_at",
+                (
+                    exercise_code,
+                    key,
+                    minimum,
+                    maximum,
+                    datetime.now().isoformat(timespec="seconds"),
+                ),
+            )
+
+    def delete_ranges(self, exercise_code):
+        with self._connect() as connection:
+            connection.execute(
+                "DELETE FROM angle_ranges WHERE exercise_code = ?",
+                (exercise_code,),
+            )
 
     def _backup(self):
         folder = self.path.parent / "backups"
@@ -216,7 +279,8 @@ class Database:
             set_id = connection.execute(
                 "INSERT INTO sets (workout_exercise_id, rep_count, "
                 "performed_count, reps_with_errors, hold_sec, "
-                "correct_hold_sec, duration_sec) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                "correct_hold_sec, duration_sec, avg_score, auto_finished) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     workout_exercise_id,
                     session["rep_count"],
@@ -225,6 +289,8 @@ class Database:
                     session["hold_sec"],
                     session["correct_hold_sec"],
                     session["duration_sec"],
+                    session["avg_score"],
+                    int(session["auto_finished"]),
                 ),
             ).lastrowid
             repetition_ids = {}
@@ -232,13 +298,15 @@ class Database:
             for rep in session["repetitions"]:
                 repetition_ids[rep["number"]] = connection.execute(
                     "INSERT INTO repetitions (set_id, rep_no, ended_at, "
-                    "is_counted, has_errors) VALUES (?, ?, ?, ?, ?)",
+                    "is_counted, has_errors, quality_score) "
+                    "VALUES (?, ?, ?, ?, ?, ?)",
                     (
                         set_id,
                         rep["number"],
                         rep["ended_at"],
                         int(rep["counted"]),
                         int(rep["has_errors"]),
+                        rep["score"],
                     ),
                 ).lastrowid
 
@@ -289,7 +357,8 @@ class Database:
         with self._connect() as connection:
             connection.row_factory = sqlite3.Row
             rows = connection.execute(
-                "SELECT w.id AS workout_id, w.started_at, "
+                "SELECT s.id AS set_id, w.id AS workout_id, w.started_at, "
+                "s.avg_score, s.auto_finished, "
                 "we.exercise_name_snapshot AS exercise, "
                 "(SELECT count(*) FROM sets p "
                 "JOIN workout_exercises pe ON pe.id = p.workout_exercise_id "
@@ -306,6 +375,19 @@ class Database:
                 "JOIN sets s ON s.workout_exercise_id = we.id "
                 "ORDER BY s.id DESC LIMIT ?",
                 (limit,),
+            ).fetchall()
+
+        return [dict(row) for row in rows]
+
+    def set_repetitions(self, set_id: int) -> list[dict]:
+        with self._connect() as connection:
+            connection.row_factory = sqlite3.Row
+            rows = connection.execute(
+                "SELECT r.rep_no, r.is_counted, r.quality_score, "
+                "(SELECT group_concat(name, ', ') FROM deviations "
+                "WHERE repetition_id = r.id) AS errors "
+                "FROM repetitions r WHERE r.set_id = ? ORDER BY r.rep_no",
+                (set_id,),
             ).fetchall()
 
         return [dict(row) for row in rows]
