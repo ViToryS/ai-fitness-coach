@@ -182,6 +182,6 @@ class RangeProfileAdapter:
             )
             rule["message"] = (
                 "Неверное положение рук: локти должны находиться под "
-                f"плечами, угол локтя — {limits['elbow_min']:g}–"
+                f"плечами, угол локтя {limits['elbow_min']:g}–"
                 f"{limits['elbow_max']:g}°"
             )

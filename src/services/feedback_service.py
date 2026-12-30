@@ -3,6 +3,8 @@ from pathlib import Path
 
 from PySide6.QtCore import QObject, QTimer, QUrl, Signal
 
+from src.infra.app_logging import get_logger
+
 try:
     from PySide6.QtMultimedia import QMediaDevices, QSoundEffect
 except ImportError:
@@ -11,6 +13,9 @@ except ImportError:
 
 
 SOUNDS = Path(__file__).resolve().parents[2] / "assets" / "sounds"
+
+
+logger = get_logger("feedback")
 
 
 class FeedbackService(QObject):
@@ -148,4 +153,5 @@ class FeedbackService(QObject):
     def _notify_once(self, message):
         if message not in self._notices:
             self._notices.add(message)
+            logger.warning("%s", message)
             self.notice.emit(message)

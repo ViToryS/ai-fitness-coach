@@ -62,7 +62,7 @@ class StatisticsView(QWidget):
         )
 
         hint = QLabel(
-            "Оценка 0–100 — доля времени повторения с правильной техникой: "
+            "Оценка 0–100 показывает долю времени повторения с правильной техникой: "
             "85–100 хорошо, 60–84 средне, меньше 60 плохо."
         )
         hint.setObjectName("Muted")
@@ -143,7 +143,7 @@ class StatisticsView(QWidget):
                 item["exercise"],
                 str(item["set_no"]),
                 self._result(item),
-                "—" if item["hold_sec"] else str(item["reps_with_errors"]),
+                "–" if item["hold_sec"] else str(item["reps_with_errors"]),
                 self._score_text(item["avg_score"]),
             ]
             self._fill_row(self.sets_table, row, values, 5, item["avg_score"])
@@ -210,9 +210,9 @@ class StatisticsView(QWidget):
     @staticmethod
     def _score_text(score):
         if score is None:
-            return "—"
+            return "–"
 
-        return f"{score:.0f} — {grade(score)[0]}"
+        return f"{score:.0f} ({grade(score)[0]})"
 
     @staticmethod
     def _result(item):

@@ -11,6 +11,7 @@ import numpy as np
 from PySide6.QtCore import QThread, Signal
 
 from src.core.pose_estimator import PoseEstimator
+from src.core.shooting_conditions import ShootingConditionsChecker
 from src.core.skeleton_highlight import SkeletonHighlighter
 from src.core.skeleton_visualizer import draw_skeleton
 from src.exercises.base.analysis_event import (
@@ -22,7 +23,12 @@ from src.exercises.base.analysis_event import (
 )
 from src.exercises.base.exercise import Exercise
 from src.exercises.squat.squat_exercise import SquatExercise
+from src.infra.app_logging import get_logger
 from src.infra.profile_repository import ProfileRepository
+
+logger = get_logger("video")
+
+VIDEO_CHECK_LIMIT_MS = 5000
 
 
 class PoseWorker(QThread):
@@ -34,9 +40,19 @@ class PoseWorker(QThread):
     technique_error_ready = Signal(str, str, float, str, str)
     technique_error_cleared = Signal(str)
     quality_ready = Signal(list)
+    conditions_ready = Signal(list, bool)
 
-    def __init__(self, exercise: Exercise, confirmation_sec: float = 0.3):
+    def __init__(
+        self,
+        exercise: Exercise,
+        confirmation_sec: float = 0.3,
+        block_until_ready: bool = False,
+        skip_event: Optional[threading.Event] = None,
+    ):
         super().__init__()
+
+        self.block_until_ready = block_until_ready
+        self.skip_event = skip_event or threading.Event()
 
         self.exercise = exercise
         self.confirmation_sec = confirmation_sec
@@ -82,6 +98,8 @@ class PoseWorker(QThread):
             )
 
             last_phase = None
+            checker = ShootingConditionsChecker(self.exercise.id)
+            first_timestamp = None
 
             while True:
                 with self._condition:
@@ -104,6 +122,28 @@ class PoseWorker(QThread):
                     frame,
                     timestamp_ms,
                 )
+
+                if first_timestamp is None:
+                    first_timestamp = timestamp_ms
+
+                if checker is not None:
+                    checker, blocked = self._check_conditions(
+                        checker,
+                        frame,
+                        landmarks,
+                        timestamp_ms - first_timestamp,
+                    )
+
+                    if blocked:
+                        if landmarks is not None:
+                            frame = draw_skeleton(
+                                frame,
+                                landmarks,
+                                visibility_threshold=0.6,
+                            )
+
+                        self.frame_ready.emit(frame)
+                        continue
 
                 analyzer.set_world_landmarks(
                     pose.get_world_landmarks()
@@ -183,12 +223,12 @@ class PoseWorker(QThread):
                 self.frame_ready.emit(frame)
 
         except Exception as exc:
+            logger.exception("Ошибка обработки позы")
             self.error_message = (
                 f"Ошибка обработки позы: {exc}\n"
                 f"{traceback.format_exc()}"
             )
 
-            traceback.print_exc()
             self.error_occurred.emit(self.error_message)
 
         finally:
@@ -200,6 +240,26 @@ class PoseWorker(QThread):
                 self._latest_frame = None
                 self._condition.notify_all()
 
+    def _check_conditions(self, checker, frame, landmarks, elapsed_ms):
+        if self.skip_event.is_set():
+            self.conditions_ready.emit([], True)
+            return None, False
+
+        result = checker.update(frame, landmarks)
+
+        if result is not None:
+            passed, issues = result
+            self.conditions_ready.emit(issues, passed)
+
+            if passed:
+                return None, False
+
+        if not self.block_until_ready and elapsed_ms > VIDEO_CHECK_LIMIT_MS:
+            self.conditions_ready.emit([], True)
+            return None, False
+
+        return checker, self.block_until_ready
+
 
 class VideoManager(QThread):
     frame_ready = Signal(np.ndarray)
@@ -210,6 +270,7 @@ class VideoManager(QThread):
     technique_error_ready = Signal(str, str, float, str, str)
     technique_error_cleared = Signal(str)
     quality_ready = Signal(list)
+    conditions_ready = Signal(list, bool)
 
     CAMERA_STARTUP_DELAY = 1.0
     CAMERA_STARTUP_ATTEMPTS = 10
@@ -239,6 +300,7 @@ class VideoManager(QThread):
         self.camera_index = camera_index
         self.exercise = exercise or SquatExercise()
         self.confirmation_sec = confirmation_sec
+        self._skip_check = threading.Event()
 
         self.cap: Optional[cv2.VideoCapture] = None
         self.pose_worker: Optional[PoseWorker] = None
@@ -260,6 +322,12 @@ class VideoManager(QThread):
                 backend,
             )
             capture.set(cv2.CAP_PROP_BUFFERSIZE, 1)
+            capture.set(
+                cv2.CAP_PROP_FOURCC,
+                cv2.VideoWriter_fourcc(*"MJPG"),
+            )
+            capture.set(cv2.CAP_PROP_FRAME_WIDTH, 1280)
+            capture.set(cv2.CAP_PROP_FRAME_HEIGHT, 720)
 
             if not capture.isOpened():
                 capture.release()
@@ -277,6 +345,12 @@ class VideoManager(QThread):
                     and frame is not None
                     and float(np.mean(frame)) > 5.0
                 ):
+                    logger.info(
+                        "Камера %s открыта, кадр %sx%s",
+                        self.camera_index,
+                        frame.shape[1],
+                        frame.shape[0],
+                    )
                     return capture
 
                 time.sleep(0.1)
@@ -321,6 +395,8 @@ class VideoManager(QThread):
             self.pose_worker = PoseWorker(
                 self.exercise,
                 self.confirmation_sec,
+                block_until_ready=self.source_mode == "camera",
+                skip_event=self._skip_check,
             )
 
             self.pose_worker.frame_ready.connect(
@@ -347,6 +423,10 @@ class VideoManager(QThread):
 
             self.pose_worker.quality_ready.connect(
                 self.quality_ready
+            )
+
+            self.pose_worker.conditions_ready.connect(
+                self.conditions_ready
             )
 
             self.pose_worker.start()
@@ -434,10 +514,18 @@ class VideoManager(QThread):
                     time.sleep(0.001)
 
         except Exception as exc:
+            if self.source_mode == "camera":
+                logger.error("Ошибка видеопотока: %s", exc)
+            else:
+                logger.error("Ошибка видеопотока из файла")
+
             self.error_occurred.emit(str(exc))
 
         finally:
             self._cleanup()
+
+    def skip_check(self):
+        self._skip_check.set()
 
     def pause(self):
         self._play_event.clear()

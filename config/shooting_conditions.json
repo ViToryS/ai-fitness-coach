@@ -1,0 +1,15 @@
+{
+  "brightness": {"min": 60, "max": 200},
+  "distance": {"min_body_share": 0.4, "max_body_share": 0.92},
+  "edge_margin": 0.02,
+  "visibility_min": 0.5,
+  "stable_sec": 1.0,
+  "report_interval_sec": 0.5,
+  "required_parts": {
+    "squat": ["shoulder", "hip", "knee", "ankle"],
+    "lunge": ["shoulder", "hip", "knee", "ankle"],
+    "push_up": ["shoulder", "elbow", "wrist", "hip", "ankle"],
+    "plank": ["shoulder", "elbow", "wrist", "hip", "ankle"],
+    "glute_bridge": ["shoulder", "hip", "knee", "ankle"]
+  }
+}

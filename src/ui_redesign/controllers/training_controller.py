@@ -11,6 +11,7 @@ from src.exercises.lunge.lunge_exercise import LungeExercise
 from src.exercises.plank.plank_exercise import PlankExercise
 from src.exercises.push_up.push_up_exercise import PushUpExercise
 from src.exercises.squat.squat_exercise import SquatExercise
+from src.infra.app_logging import get_logger
 from src.infra.app_settings import AppSettings
 from src.infra.config_manager import load_camera_index, save_camera_index
 from src.infra.database import Database
@@ -20,6 +21,8 @@ from src.services.inactivity_monitor import InactivityMonitor
 from src.services.quality import grade
 from src.services.session_tracker import SessionTracker
 from src.video_experimments_structure.video_manager import VideoManager
+
+logger = get_logger("training")
 
 
 class TrainingController(QObject):
@@ -54,6 +57,8 @@ class TrainingController(QObject):
         self.tracker = None
         self.inactivity = None
         self.warned = False
+        self.checking = False
+        self.condition_issues = []
         self.shown_errors = {}
         self.workout_id = None
         self.database, database_message = self._open_database()
@@ -81,6 +86,7 @@ class TrainingController(QObject):
             database = Database()
             return database, database.warning
         except Exception as exc:
+            logger.exception("База данных недоступна")
             return None, (
                 f"База данных недоступна, настройки и результаты "
                 f"не сохранятся: {exc}"
@@ -94,6 +100,7 @@ class TrainingController(QObject):
         self.view.start_requested.connect(self._start)
         self.view.pause_requested.connect(self._toggle_pause)
         self.view.stop_requested.connect(self._stop)
+        self.view.skip_check_requested.connect(self._skip_check)
         self.view.camera_combo.currentIndexChanged.connect(
             self._update_start_availability
         )
@@ -123,10 +130,15 @@ class TrainingController(QObject):
         self.view.set_exercise_mode(exercise_code)
         self.view.set_status(f"Выбрано упражнение: {exercise.name}")
 
+    def refresh_cameras(self):
+        if self.source_mode == "camera":
+            self._populate_cameras()
+
     def _populate_cameras(self):
         try:
             cameras = get_available_cameras()
         except Exception as exc:
+            logger.exception("Не удалось получить список камер")
             self.available_camera_indices.clear()
             self.view.set_camera_options([])
             self.view.add_diagnostic_message(
@@ -139,6 +151,7 @@ class TrainingController(QObject):
             camera["index"] for camera in cameras
             if camera["status"] == "available"
         }
+        logger.info("Камеры: %s", cameras)
         saved_index = load_camera_index()
         if saved_index in self.available_camera_indices:
             selected_index = saved_index
@@ -268,6 +281,14 @@ class TrainingController(QObject):
         manager.technique_error_cleared.connect(self._on_technique_error_cleared)
         manager.error_occurred.connect(self._on_error)
         manager.quality_ready.connect(self._on_quality)
+        manager.conditions_ready.connect(self._on_conditions)
+        self.checking = True
+        self.condition_issues = []
+        logger.info(
+            "Начат подход: %s, источник: %s",
+            exercise_code,
+            self.source_mode,
+        )
         manager.finished.connect(
             lambda worker=manager: self._on_finished(worker)
         )
@@ -277,6 +298,39 @@ class TrainingController(QObject):
         self.feedback.start()
         self.poll_timer.start()
         manager.start()
+
+    def toggle_session(self):
+        if self.video is not None and self.video.isRunning():
+            self._toggle_pause()
+        elif self.view.start_button.isEnabled():
+            self._start()
+
+    def _skip_check(self):
+        if self.video is not None:
+            self.video.skip_check()
+            logger.info("Проверка кадра пропущена пользователем")
+
+    def _on_conditions(self, issues, passed):
+        if self.tracker is None or not self.checking:
+            return
+        blocking = self.source_mode == "camera"
+        if passed:
+            self.checking = False
+            if self.condition_issues or blocking:
+                self.condition_issues = []
+                self.view.set_conditions([], False)
+                self.shown_errors.clear()
+                self._refresh_errors()
+            if blocking:
+                self.view.set_status("Примите исходное положение")
+            self.view.add_diagnostic_message("Проверка кадра завершена.")
+            return
+        self.condition_issues = issues
+        self.view.set_conditions(issues, blocking)
+        if not issues:
+            self.shown_errors.clear()
+        if issues and blocking:
+            self.view.set_status("Проверка кадра")
 
     def _toggle_pause(self):
         if self.video is None or not self.video.isRunning():
@@ -432,6 +486,8 @@ class TrainingController(QObject):
         self.view.add_diagnostic_message(f"Отклонение устранено: {code}.")
 
     def _refresh_errors(self):
+        if self.condition_issues:
+            return
         now = time.monotonic()
         for code, (_, shown_at) in list(self.shown_errors.items()):
             if (
@@ -466,6 +522,9 @@ class TrainingController(QObject):
         tracker = self.tracker
         if tracker is None:
             return
+        self.checking = False
+        self.condition_issues = []
+        self.view.set_conditions([], False)
         self._show_repetitions(tracker.poll(force=True))
         self.tracker = None
         self.inactivity = None
@@ -487,8 +546,16 @@ class TrainingController(QObject):
                 self.workout_id,
             )
             self.view.add_diagnostic_message("Результаты сохранены.")
+            logger.info(
+                "Подход сохранён: %s, повторений %s, оценка %s, авто %s",
+                session["exercise_code"],
+                len(session["repetitions"]),
+                session["avg_score"],
+                session["auto_finished"],
+            )
             self.session_saved.emit()
         except Exception as exc:
+            logger.exception("Не удалось сохранить результаты")
             self.view.add_diagnostic_message(
                 f"Не удалось сохранить результаты: {exc}"
             )
@@ -528,6 +595,10 @@ class TrainingController(QObject):
         if self.has_error:
             return
         self.has_error = True
+        if self.source_mode == "camera":
+            logger.error("Ошибка анализа: %s", message)
+        else:
+            logger.error("Ошибка анализа видеофайла")
         self.view.set_status(
             "Ошибка анализа. Подробности находятся в журнале."
         )

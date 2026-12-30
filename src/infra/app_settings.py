@@ -1,3 +1,7 @@
+from src.infra.app_logging import get_logger
+
+logger = get_logger("settings")
+
 DEFAULTS = {
     "sound_enabled": True,
     "volume": 70,
@@ -9,6 +13,7 @@ DEFAULTS = {
     "confirmation_sec": 0.3,
     "sidebar_collapsed": False,
     "auto_finish_sec": 15,
+    "first_run_completed": False,
 }
 
 LIMITS = {
@@ -50,6 +55,7 @@ class AppSettings:
             self.database.save_settings({key: value})
 
         self._values[key] = value
+        logger.info("Настройка изменена: %s = %s", key, value)
 
     @staticmethod
     def _is_valid(key, value):

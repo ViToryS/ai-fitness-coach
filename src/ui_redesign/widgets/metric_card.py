@@ -7,7 +7,7 @@ class MetricCard(QFrame):
     def __init__(
         self,
         title,
-        value="—",
+        value="–",
         description="",
         accent=False,
         parent=None

@@ -32,11 +32,22 @@ try:
 except Exception:
     pass
 
+from src.infra.app_logging import (
+    configure_logging,
+    get_logger,
+    install_exception_hooks,
+)
+from src.ui_redesign.dialogs.error_notice import show_unexpected_error
 from src.ui_redesign.main_window import MainWindow
 
 
 if __name__ == "__main__":
+    configure_logging()
+    install_exception_hooks(show_unexpected_error)
     app = QApplication(sys.argv)
     window = MainWindow()
     window.show()
-    sys.exit(app.exec())
+    window.show_first_run_if_needed()
+    code = app.exec()
+    get_logger("app").info("Приложение закрыто")
+    sys.exit(code)

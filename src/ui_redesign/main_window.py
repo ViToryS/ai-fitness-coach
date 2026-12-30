@@ -1,13 +1,19 @@
 
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import (
+    QDialog,
     QHBoxLayout,
     QMainWindow,
     QStackedWidget,
 )
 
+from src.infra.config_manager import load_camera_index, save_camera_index
 from src.ui_redesign.controllers.training_controller import (
     TrainingController,
 )
+from src.ui_redesign.dialogs.first_run_wizard import FirstRunWizard
+from src.ui_redesign.dialogs.help_dialog import HelpDialog
 from src.ui_redesign.styles.theme import get_app_style
 from src.ui_redesign.views.statistics_view import StatisticsView
 from src.ui_redesign.views.settings_view import SettingsView
@@ -40,7 +46,55 @@ class MainWindow(QMainWindow):
             self.training_controller.settings["sidebar_collapsed"]
         )
         self.sidebar.collapsed_changed.connect(self._save_sidebar_state)
+        self.sidebar.help_requested.connect(self.show_help)
+        self._add_shortcuts()
         self.show_section("training")
+
+    def _add_shortcuts(self):
+        self.help_shortcut = QShortcut(
+            QKeySequence(Qt.Key.Key_F1), self
+        )
+        self.help_shortcut.activated.connect(self.show_help)
+        self.session_shortcut = QShortcut(
+            QKeySequence(Qt.Key.Key_Space), self
+        )
+        self.session_shortcut.setAutoRepeat(False)
+        self.session_shortcut.activated.connect(
+            self.training_controller.toggle_session
+        )
+
+    def show_help(self):
+        dialog = HelpDialog(self)
+        dialog.wizard_requested.connect(self.show_first_run)
+        dialog.exec()
+
+    def show_first_run_if_needed(self):
+        if not self.training_controller.settings["first_run_completed"]:
+            self.show_first_run()
+
+    def show_first_run(self):
+        video = self.training_controller.video
+
+        if video is not None and video.isRunning():
+            return
+
+        wizard = FirstRunWizard(load_camera_index(), self)
+
+        if wizard.exec() != QDialog.DialogCode.Accepted:
+            return
+
+        camera = wizard.selected_camera()
+
+        if camera is not None:
+            save_camera_index(int(camera))
+            self.training_controller.refresh_cameras()
+
+        try:
+            self.training_controller.settings.set("first_run_completed", True)
+        except Exception as exc:
+            self.training_view.add_diagnostic_message(
+                f"Не удалось сохранить настройку: {exc}"
+            )
 
     def _build_ui(self):
         central_widget = AuroraBackground()
@@ -88,6 +142,8 @@ class MainWindow(QMainWindow):
         if section_id == "statistics":
             self.statistics_view.refresh()
         self.pages.setCurrentWidget(sections[section_id])
+        if hasattr(self, "session_shortcut"):
+            self.session_shortcut.setEnabled(section_id == "training")
         self.sidebar.set_active(section_id)
 
     def _save_sidebar_state(self, collapsed):

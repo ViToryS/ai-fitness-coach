@@ -23,6 +23,7 @@ class TrainingView(QWidget):
     start_requested = Signal()
     pause_requested = Signal()
     stop_requested = Signal()
+    skip_check_requested = Signal()
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -84,6 +85,11 @@ class TrainingView(QWidget):
         self.set_errors([])
         self.video_widget.add_footer(self.error_banner)
 
+        self.skip_check_button = QPushButton("Всё равно начать")
+        self.skip_check_button.setVisible(False)
+        self.skip_check_button.clicked.connect(self.skip_check_requested.emit)
+        self.video_widget.add_footer(self.skip_check_button)
+
         self.status_label = QLabel("Готово к тренировке")
         self.status_label.setObjectName("StatusPill")
         self.status_label.setWordWrap(True)
@@ -102,6 +108,19 @@ class TrainingView(QWidget):
         self.stop_button.setObjectName("DangerButton")
         self.stop_button.setEnabled(False)
         self.stop_button.clicked.connect(self.stop_requested.emit)
+
+        for widget in (
+            self.source_combo,
+            self.exercise_combo,
+            self.camera_combo,
+            self.refresh_cameras_button,
+            self.video_file_button,
+            self.skip_check_button,
+            self.start_button,
+            self.pause_button,
+            self.stop_button,
+        ):
+            widget.setFocusPolicy(Qt.FocusPolicy.TabFocus)
 
         self.diagnostics_panel = DiagnosticsPanel()
         self.diagnostics_panel.setMinimumHeight(150)
@@ -220,7 +239,21 @@ class TrainingView(QWidget):
 
     def set_repetition_score(self, score, label):
         self.repetitions_card.set_description(
-            f"Оценка повторения: {score} — {label}"
+            f"Оценка повторения: {score} ({label})"
+        )
+
+    def set_conditions(self, issues, blocking):
+        self.skip_check_button.setVisible(blocking)
+
+        if not issues:
+            self.set_errors([])
+            return
+
+        self.error_banner.setText("\n".join(f"⚠ {item}" for item in issues))
+        self.error_banner.setStyleSheet(
+            "color: #FFD166; background-color: #1B1C3A; "
+            "border: 1px solid #FFD166; border-radius: 16px; "
+            "padding: 8px 16px; font-size: 11pt; font-weight: 700;"
         )
 
     def set_summary(self, text, color=None):

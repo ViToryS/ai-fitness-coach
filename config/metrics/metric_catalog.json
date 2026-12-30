@@ -80,7 +80,7 @@
     },
     {
       "code": "body_line_angle_2d",
-      "name": "Угол линии плечо—таз—голеностоп",
+      "name": "Угол линии плечо–таз–голеностоп",
       "category": "body_alignment",
       "unit": "degree",
       "description": "Внутренний угол в области таза между направлениями к плечу и голеностопу. Прямой корпус даёт значение, близкое к 180 градусам; провисание и поднятый таз уменьшают угол.",
@@ -95,7 +95,7 @@
       "name": "Угол разведения локтя относительно корпуса",
       "category": "joint_alignment",
       "unit": "degree",
-      "description": "Угол между проекцией плечо—локоть и продольным направлением плечо—таз. Ориентир умеренного разведения около 45 градусов.",
+      "description": "Угол между проекцией плечо–локоть и продольным направлением плечо–таз. Ориентир умеренного разведения около 45 градусов.",
       "coordinate_space": "pose_landmarks",
       "calculation": {"algorithm_id": "vector_angle_2d", "vectors": ["shoulder_to_elbow", "shoulder_to_hip"], "projection": "front_or_diagonal"},
       "landmark_sets": {"left": {"shoulder": 11, "elbow": 13, "hip": 23}, "right": {"shoulder": 12, "elbow": 14, "hip": 24}},

@@ -5,6 +5,10 @@ from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 
+from src.infra.app_logging import get_logger
+
+logger = get_logger("database")
+
 SCHEMA_VERSION = 2
 BACKUPS_TO_KEEP = 3
 
@@ -124,6 +128,7 @@ class Database:
                     f"База данных повреждена и сохранена как {damaged}. "
                     f"Создана новая."
                 )
+                logger.error("База повреждена, создана новая", exc_info=True)
 
         with self._connect() as connection:
             connection.executescript(SCHEMA)

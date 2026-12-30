@@ -3,8 +3,10 @@ import json
 from pathlib import Path
 
 from src.infra.angle_ranges import RangeProfileAdapter
+from src.infra.app_logging import get_logger
 
 
+logger = get_logger("profiles")
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
 
@@ -61,12 +63,20 @@ class ProfileRepository:
                 return "база данных недоступна, значение не сохранено"
 
             self.range_store.save_range(exercise_code, key, minimum, maximum)
+            logger.info(
+                "Диапазон изменён: %s, %s = %s..%s",
+                exercise_code,
+                key,
+                minimum,
+                maximum,
+            )
 
         return error
 
     def reset_angle_ranges(self, exercise_code: str):
         if self.range_store is not None:
             self.range_store.delete_ranges(exercise_code)
+            logger.info("Диапазоны сброшены: %s", exercise_code)
 
     @staticmethod
     def _load_first_existing(paths: list[Path]) -> dict:

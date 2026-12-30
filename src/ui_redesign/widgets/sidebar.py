@@ -16,6 +16,9 @@ ICONS = {
     "settings": '<path d="M4 7h9M18 7h2M4 17h3M12 17h8"/>'
                 '<circle cx="15.5" cy="7" r="2.5"/>'
                 '<circle cx="9.5" cy="17" r="2.5"/>',
+    "help": '<circle cx="12" cy="12" r="9"/>'
+            '<path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7"/>'
+            '<path d="M12 17h.01"/>',
     "collapse": '<path d="M15 6l-6 6 6 6"/>',
     "expand": '<path d="M9 6l6 6-6 6"/>',
 }
@@ -38,6 +41,7 @@ def make_icon(name, color="#F4F3FF", size=40):
 
 class Sidebar(QFrame):
     section_selected = Signal(str)
+    help_requested = Signal()
     collapsed_changed = Signal(bool)
 
     EXPANDED_WIDTH = 248
@@ -84,6 +88,20 @@ class Sidebar(QFrame):
             layout.addWidget(button)
             self.buttons[section_id] = button
 
+        self.help_button = QPushButton()
+        self.help_button.setObjectName("NavigationButton")
+        self.help_button.setIcon(make_icon("help"))
+        self.help_button.setIconSize(QSize(20, 20))
+        self.help_button.setMinimumHeight(44)
+        self.help_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.help_button.clicked.connect(
+            lambda checked=False: self.help_requested.emit()
+        )
+        layout.addWidget(self.help_button)
+
+        for button in (*self.buttons.values(), self.help_button, self.toggle_button):
+            button.setFocusPolicy(Qt.FocusPolicy.TabFocus)
+
         self.bottom_spacer_index = layout.count()
         layout.addStretch(1)
 
@@ -109,6 +127,11 @@ class Sidebar(QFrame):
             title = self.titles[section_id]
             button.setText("" if self.collapsed else f"  {title}")
             button.setToolTip(title if self.collapsed else "")
+
+        self.help_button.setText("" if self.collapsed else "  Справка (F1)")
+        self.help_button.setToolTip(
+            "Справка (F1)" if self.collapsed else ""
+        )
 
         self.toggle_button.setIcon(
             make_icon("expand" if self.collapsed else "collapse")
