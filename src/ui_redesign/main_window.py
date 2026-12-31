@@ -1,6 +1,6 @@
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QKeySequence, QShortcut
+from PySide6.QtGui import QGuiApplication, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QDialog,
     QHBoxLayout,
@@ -27,8 +27,7 @@ class MainWindow(QMainWindow):
         super().__init__()
 
         self.setWindowTitle("AI-тренер")
-        self.setMinimumSize(1100, 700)
-        self.resize(1440, 900)
+        self._fit_to_screen()
 
         self.setStyleSheet(get_app_style())
 
@@ -49,6 +48,17 @@ class MainWindow(QMainWindow):
         self.sidebar.help_requested.connect(self.show_help)
         self._add_shortcuts()
         self.show_section("training")
+
+    def _fit_to_screen(self):
+        available = QGuiApplication.primaryScreen().availableGeometry()
+        self.setMinimumSize(
+            min(1024, available.width()),
+            min(600, available.height() - 40),
+        )
+        self.resize(
+            min(1440, available.width()),
+            min(900, available.height() - 40),
+        )
 
     def _add_shortcuts(self):
         self.help_shortcut = QShortcut(
@@ -92,7 +102,7 @@ class MainWindow(QMainWindow):
         try:
             self.training_controller.settings.set("first_run_completed", True)
         except Exception as exc:
-            self.training_view.add_diagnostic_message(
+            self.training_view.show_notice(
                 f"Не удалось сохранить настройку: {exc}"
             )
 
@@ -115,7 +125,6 @@ class MainWindow(QMainWindow):
                 ("statistics", "Статистика"),
                 ("settings", "Настройки"),
             ],
-            diagnostics_panel=self.training_view.diagnostics_panel,
         )
         self.sidebar.section_selected.connect(self.show_section)
         root_layout.addWidget(self.sidebar)
@@ -153,7 +162,7 @@ class MainWindow(QMainWindow):
                 collapsed,
             )
         except Exception as exc:
-            self.training_view.add_diagnostic_message(
+            self.training_view.show_notice(
                 f"Не удалось сохранить настройку: {exc}"
             )
 

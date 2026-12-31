@@ -1,6 +1,5 @@
 import time
 from collections import Counter
-from pathlib import Path
 
 from PySide6.QtCore import QObject, QTimer, Signal
 from PySide6.QtWidgets import QFileDialog, QMessageBox
@@ -65,7 +64,7 @@ class TrainingController(QObject):
         ProfileRepository.use_range_store(self.database)
         self.settings = AppSettings(self.database)
         self.feedback = FeedbackService(self.settings, self)
-        self.feedback.notice.connect(self.view.add_diagnostic_message)
+        self.feedback.notice.connect(self.view.show_notice)
         self.poll_timer = QTimer(self)
         self.poll_timer.setInterval(200)
         self.poll_timer.timeout.connect(self._poll)
@@ -75,7 +74,7 @@ class TrainingController(QObject):
         )
         window.settings_view.test_sound_requested.connect(self.feedback.test)
         if database_message:
-            self.view.add_diagnostic_message(database_message)
+            self.view.show_notice(database_message)
         self._connect_signals()
         self.view.set_exercise_mode(self.view.exercise_combo.currentData())
         self._on_source_mode_changed(self.source_mode)
@@ -141,7 +140,7 @@ class TrainingController(QObject):
             logger.exception("Не удалось получить список камер")
             self.available_camera_indices.clear()
             self.view.set_camera_options([])
-            self.view.add_diagnostic_message(
+            self.view.show_notice(
                 f"Не удалось получить список камер: {exc}"
             )
             self._update_start_availability()
@@ -161,13 +160,6 @@ class TrainingController(QObject):
             selected_index = -1
         self.view.set_camera_options(cameras, selected_index)
 
-        if cameras:
-            self.view.add_diagnostic_message(
-                f"Обнаружено камер: {len(cameras)}. "
-                f"Доступно: {len(self.available_camera_indices)}."
-            )
-        else:
-            self.view.add_diagnostic_message("Камеры не обнаружены.")
         self._update_start_availability()
 
     def _select_video(self):
@@ -212,7 +204,6 @@ class TrainingController(QObject):
                 self.view.set_status("Сначала выберите видеофайл")
                 return
             camera_index = 0
-            source_name = Path(self.video_path).name
         else:
             selected_camera = self.view.camera_combo.currentData()
             if selected_camera not in self.available_camera_indices:
@@ -220,7 +211,6 @@ class TrainingController(QObject):
                 return
             camera_index = int(selected_camera)
             save_camera_index(camera_index)
-            source_name = f"Камера {camera_index}"
 
         exercise_code = self.view.exercise_combo.currentData()
         exercise_factory = self.EXERCISES.get(exercise_code)
@@ -229,6 +219,7 @@ class TrainingController(QObject):
             return
         exercise = exercise_factory()
 
+        self.view.show_notice("")
         self.active_errors.clear()
         self.current_phase = None
         self.has_error = False
@@ -241,9 +232,6 @@ class TrainingController(QObject):
         self.view.set_phase("Ожидание")
         self.view.set_status("Запуск анализа")
         self.view.clear_video("Ожидание видеопотока")
-        self.view.add_diagnostic_message("")
-        self.view.add_diagnostic_message(f"Начат подход: {exercise.name}")
-        self.view.add_diagnostic_message(f"Источник: {source_name}")
 
         rules = ProfileRepository().load_exercise_profile(
             exercise_code
@@ -323,7 +311,6 @@ class TrainingController(QObject):
                 self._refresh_errors()
             if blocking:
                 self.view.set_status("Примите исходное положение")
-            self.view.add_diagnostic_message("Проверка кадра завершена.")
             return
         self.condition_issues = issues
         self.view.set_conditions(issues, blocking)
@@ -366,14 +353,8 @@ class TrainingController(QObject):
         self.view.clear_video("Анализ остановлен")
         if auto:
             self.view.set_status("Подход завершён автоматически: нет движения")
-            self.view.add_diagnostic_message(
-                "Подход завершён автоматически: нет движения."
-            )
         else:
             self.view.set_status("Подход завершён")
-            self.view.add_diagnostic_message(
-                "Анализ остановлен пользователем."
-            )
         self._update_start_availability()
 
     def _on_finished(self, worker):
@@ -388,10 +369,8 @@ class TrainingController(QObject):
             self.view.set_status("Анализ завершён с ошибкой")
         elif self.source_mode == "video":
             self.view.set_status("Воспроизведение завершено")
-            self.view.add_diagnostic_message("Видеофайл завершён.")
         else:
             self.view.set_status("Поток камеры остановлен")
-            self.view.add_diagnostic_message("Поток камеры завершён.")
         self._update_start_availability()
 
     def _on_phase(self, phase):
@@ -408,7 +387,6 @@ class TrainingController(QObject):
             self._mark_activity()
         self.current_phase = phase
         self.view.set_phase(phase)
-        self.view.add_diagnostic_message(f"Фаза: {phase}")
 
     def _on_session_status(self, message, state, countdown):
         if state == "repetition":
@@ -427,7 +405,6 @@ class TrainingController(QObject):
         if state != "guidance":
             self.view.set_phase(message)
         self.view.set_status(message)
-        self.view.add_diagnostic_message(message)
 
     def _mark_activity(self):
         if self.inactivity is None:
@@ -447,21 +424,11 @@ class TrainingController(QObject):
             label, _ = grade(result["score"])
             self.view.set_repetition_score(result["score"], label)
             self.feedback.repetition(result)
-            if result["counted"]:
-                note = " (с ошибками)" if result["has_errors"] else ""
-                self.view.add_diagnostic_message(
-                    f"Засчитано повторение №{result['total']}{note}"
-                )
-            else:
+            if not result["counted"]:
                 self.view.set_status("Повторение не засчитано: есть ошибки")
-                self.view.add_diagnostic_message(
-                    "Повторение не засчитано: есть ошибки техники"
-                )
 
     def _on_viewpoint(self, viewpoint, count):
-        self.view.add_diagnostic_message(
-            f"Ракурс: {viewpoint} (определение №{count})"
-        )
+        logger.info("Ракурс: %s", viewpoint)
 
     def _on_technique_error(self, code, message, value, unit, viewpoint):
         if self.tracker is None:
@@ -471,10 +438,6 @@ class TrainingController(QObject):
         self.active_errors[code] = message
         self.shown_errors[code] = (message, time.monotonic())
         self._refresh_errors()
-        self.view.add_diagnostic_message(
-            f"Ошибка техники: {message}. Значение: {value:.1f} {unit}. "
-            f"Ракурс: {viewpoint}."
-        )
 
     def _on_technique_error_cleared(self, code):
         if self.tracker is None or code not in self.active_errors:
@@ -483,7 +446,6 @@ class TrainingController(QObject):
         self.feedback.error_cleared(code)
         self.active_errors.pop(code, None)
         self._refresh_errors()
-        self.view.add_diagnostic_message(f"Отклонение устранено: {code}.")
 
     def _refresh_errors(self):
         if self.condition_issues:
@@ -545,7 +507,6 @@ class TrainingController(QObject):
                 session,
                 self.workout_id,
             )
-            self.view.add_diagnostic_message("Результаты сохранены.")
             logger.info(
                 "Подход сохранён: %s, повторений %s, оценка %s, авто %s",
                 session["exercise_code"],
@@ -556,7 +517,7 @@ class TrainingController(QObject):
             self.session_saved.emit()
         except Exception as exc:
             logger.exception("Не удалось сохранить результаты")
-            self.view.add_diagnostic_message(
+            self.view.show_notice(
                 f"Не удалось сохранить результаты: {exc}"
             )
 
@@ -589,7 +550,6 @@ class TrainingController(QObject):
             f"Ошибки: {errors or 'нет'}."
         )
         self.view.set_summary(summary, color)
-        self.view.add_diagnostic_message(summary)
 
     def _on_error(self, message):
         if self.has_error:
@@ -602,7 +562,6 @@ class TrainingController(QObject):
         self.view.set_status(
             "Ошибка анализа. Подробности находятся в журнале."
         )
-        self.view.add_diagnostic_message(f"Ошибка обработки:\n{message}")
         QMessageBox.warning(
             self.window,
             "Ошибка анализа",

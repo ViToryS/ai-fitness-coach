@@ -1,6 +1,5 @@
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
-    QComboBox,
     QDialog,
     QHBoxLayout,
     QLabel,
@@ -13,6 +12,7 @@ from PySide6.QtWidgets import (
 from src.core.camera_utils import get_available_cameras
 from src.ui_redesign.dialogs.camera_preview import CameraPreview
 from src.ui_redesign.help_content import CAMERA_STEPS, WARNING_TEXT
+from src.ui_redesign.widgets.combo_box import ComboBox
 from src.ui_redesign.widgets.video_widget import VideoWidget
 
 
@@ -71,13 +71,14 @@ class FirstRunWizard(QDialog):
     def _camera_page(self):
         page = QWidget()
         layout = QVBoxLayout(page)
-        self.camera_combo = QComboBox()
+        self.camera_combo = ComboBox()
         self.camera_combo.currentIndexChanged.connect(self._start_preview)
         refresh = QPushButton("Обновить список")
         refresh.clicked.connect(self._load_cameras)
         row = QHBoxLayout()
-        row.addWidget(self.camera_combo, 1)
+        row.addWidget(self.camera_combo)
         row.addWidget(refresh)
+        row.addStretch()
         self.preview_widget = VideoWidget()
         self.indicator = QLabel()
         self.indicator.setStyleSheet("color: #FF8298; font-weight: 700;")

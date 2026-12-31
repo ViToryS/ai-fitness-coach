@@ -8,6 +8,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from src.ui_redesign.widgets.text_fit import fit_text_height
+
 
 class CounterRing(QWidget):
     SIZE = 118
@@ -75,6 +77,19 @@ class RepetitionCard(QFrame):
 
     def set_description(self, description):
         self.description_label.setText(description)
+        self.fit()
+
+    def fit(self):
+        margins = self.layout().contentsMargins()
+        width = self.width() - margins.left() - margins.right()
+        fit_text_height(self.description_label, width)
+        self.description_label.setMinimumHeight(
+            max(self.description_label.minimumHeight(), 36)
+        )
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self.fit()
 
     def set_title(self, title):
         self.title_label.setText(title)

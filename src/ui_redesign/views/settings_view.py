@@ -1,8 +1,8 @@
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QAbstractItemView,
+    QAbstractSpinBox,
     QCheckBox,
-    QComboBox,
     QDoubleSpinBox,
     QFormLayout,
     QGroupBox,
@@ -21,6 +21,7 @@ from PySide6.QtWidgets import (
 
 from src.infra.app_settings import LIMITS
 from src.infra.profile_repository import ProfileRepository
+from src.ui_redesign.widgets.combo_box import ComboBox
 from src.ui_redesign.widgets.range_editor import RangeEditor
 
 OPERATORS = {
@@ -129,6 +130,13 @@ class SettingsView(QWidget):
         group = QGroupBox(title)
         form = QFormLayout(group)
         form.setSpacing(10)
+        form.setHorizontalSpacing(24)
+        form.setFieldGrowthPolicy(
+            QFormLayout.FieldGrowthPolicy.FieldsStayAtSizeHint
+        )
+        form.setFormAlignment(
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop
+        )
         self.layout_.addWidget(group)
         return group, form
 
@@ -140,6 +148,7 @@ class SettingsView(QWidget):
 
         self.volume_slider = QSlider(Qt.Orientation.Horizontal)
         self.volume_slider.setRange(*LIMITS["volume"])
+        self.volume_slider.setFixedWidth(220)
         self.volume_label = QLabel()
         self.volume_label.setMinimumWidth(48)
         volume_row = QHBoxLayout()
@@ -152,12 +161,13 @@ class SettingsView(QWidget):
 
         self.reminder_spin = self._seconds("reminder_interval_sec", 1.0)
         self.reminder_spin.setSpecialValueText("не повторять")
+        self.reminder_spin.setFixedWidth(130)
         form.addRow(
             "Повторять сигнал, пока ошибка не исправлена, каждые",
             self.reminder_spin,
         )
 
-        self.voice_combo = QComboBox()
+        self.voice_combo = ComboBox()
         self.voice_combo.addItem("Не озвучивать", "off")
         self.voice_combo.addItem("Каждое повторение", "every")
         self.voice_combo.addItem("Каждое N-е повторение", "every_n")
@@ -165,11 +175,18 @@ class SettingsView(QWidget):
 
         self.step_spin = QSpinBox()
         self.step_spin.setRange(*LIMITS["count_voice_step"])
+        self.step_spin.setFixedWidth(100)
+        self.step_spin.setButtonSymbols(
+            QAbstractSpinBox.ButtonSymbols.NoButtons
+        )
         form.addRow("N (например, 5: пять, десять…)", self.step_spin)
 
         button = QPushButton("Проверить звук")
         button.clicked.connect(self.test_sound_requested.emit)
-        form.addRow(button)
+        button_row = QHBoxLayout()
+        button_row.addWidget(button)
+        button_row.addStretch()
+        form.addRow(button_row)
         self.editors.append(group)
 
     def _build_counting(self):
@@ -189,6 +206,10 @@ class SettingsView(QWidget):
         self.auto_finish_spin = QSpinBox()
         self.auto_finish_spin.setRange(*LIMITS["auto_finish_sec"])
         self.auto_finish_spin.setSuffix(" с")
+        self.auto_finish_spin.setFixedWidth(100)
+        self.auto_finish_spin.setButtonSymbols(
+            QAbstractSpinBox.ButtonSymbols.NoButtons
+        )
         form.addRow(
             "Завершать подход, если нет движения",
             self.auto_finish_spin,
@@ -204,7 +225,7 @@ class SettingsView(QWidget):
     def _build_exercises(self):
         _, form = self._group("Как фиксируются ошибки (по текущим диапазонам)")
 
-        self.exercise_combo = QComboBox()
+        self.exercise_combo = ComboBox()
         self.exercise_combo.currentIndexChanged.connect(self._fill_table)
         form.addRow("Упражнение", self.exercise_combo)
 
@@ -232,6 +253,10 @@ class SettingsView(QWidget):
         spin.setSingleStep(step)
         spin.setDecimals(1)
         spin.setSuffix(" с")
+        spin.setFixedWidth(100)
+        spin.setButtonSymbols(
+            QAbstractSpinBox.ButtonSymbols.NoButtons
+        )
         return spin
 
     def bind(self, settings, exercises):

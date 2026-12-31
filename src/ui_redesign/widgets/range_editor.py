@@ -1,7 +1,6 @@
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QAbstractSpinBox,
-    QComboBox,
     QGridLayout,
     QHBoxLayout,
     QLabel,
@@ -12,6 +11,7 @@ from PySide6.QtWidgets import (
 )
 
 from src.infra.profile_repository import ProfileRepository
+from src.ui_redesign.widgets.combo_box import ComboBox
 
 VIEWPOINT_HINTS = {
     "side": "боковой",
@@ -45,7 +45,7 @@ class RangeEditor(QWidget):
         self.repository = ProfileRepository()
         self.spins = {}
 
-        self.combo = QComboBox()
+        self.combo = ComboBox()
         self.combo.currentIndexChanged.connect(self._fill)
         self.viewpoint_label = QLabel()
         self.viewpoint_label.setObjectName("Muted")
@@ -58,15 +58,15 @@ class RangeEditor(QWidget):
         self.grid = QGridLayout()
         self.grid.setHorizontalSpacing(14)
         self.grid.setVerticalSpacing(8)
-        self.grid.setColumnStretch(1, 1)
+        self.grid.setColumnStretch(4, 1)
 
         self.status = QLabel()
         self.status.setWordWrap(True)
         self.reset_button = QPushButton("Сбросить к значениям по умолчанию")
         self.reset_button.clicked.connect(self._reset)
         footer = QHBoxLayout()
-        footer.addWidget(self.status, 1)
         footer.addWidget(self.reset_button)
+        footer.addWidget(self.status, 1)
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)

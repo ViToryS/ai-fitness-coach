@@ -32,9 +32,11 @@ QWidget {
 }
 
 QFrame#Sidebar {
-    background-color: #15162F;
+    background-color: qlineargradient(x1:0, y1:0, x2:1, y2:1,
+        stop:0 rgba(255, 255, 255, 30), stop:0.45 rgba(255, 255, 255, 10),
+        stop:1 rgba(255, 255, 255, 20));
     border: none;
-    border-right: 1px solid #2B2C56;
+    border-right: 1px solid rgba(255, 255, 255, 48);
 }
 
 QLabel#PageTitle {
@@ -47,11 +49,11 @@ QLabel#Muted {
 }
 
 QLabel#StatusPill {
-    background-color: #1B1C3A;
-    border: 1px solid #34356A;
-    border-radius: 14px;
-    color: #9FE8FF;
-    padding: 6px 14px;
+    background: transparent;
+    border: none;
+    color: #FFFFFF;
+    font-size: 12pt;
+    font-weight: 600;
 }
 
 QPushButton {
@@ -125,7 +127,7 @@ QPushButton#NavigationButton {
 }
 
 QPushButton#NavigationButton:hover {
-    background-color: #222347;
+    background-color: rgba(255, 255, 255, 26);
     color: #F4F3FF;
 }
 

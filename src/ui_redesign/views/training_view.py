@@ -1,6 +1,5 @@
 from PySide6.QtCore import Signal, Qt
 from PySide6.QtWidgets import (
-    QComboBox,
     QHBoxLayout,
     QLabel,
     QPushButton,
@@ -9,9 +8,10 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from src.ui_redesign.widgets.diagnostics_panel import DiagnosticsPanel
+from src.ui_redesign.widgets.combo_box import ComboBox
 from src.ui_redesign.widgets.metric_card import MetricCard
 from src.ui_redesign.widgets.repetition_card import RepetitionCard
+from src.ui_redesign.widgets.text_fit import fit_text_height
 from src.ui_redesign.widgets.video_widget import VideoWidget
 
 
@@ -29,12 +29,12 @@ class TrainingView(QWidget):
         super().__init__(parent)
         self.setObjectName("TrainingView")
 
-        self.source_combo = QComboBox()
+        self.source_combo = ComboBox()
         self.source_combo.addItem("Камера", "camera")
         self.source_combo.addItem("Видеофайл", "video")
         self.source_combo.currentIndexChanged.connect(self._on_source_changed)
 
-        self.exercise_combo = QComboBox()
+        self.exercise_combo = ComboBox()
         self.exercise_combo.addItem("Приседания", "squat")
         self.exercise_combo.addItem("Отжимания", "push_up")
         self.exercise_combo.addItem("Планка на предплечьях", "plank")
@@ -42,7 +42,7 @@ class TrainingView(QWidget):
         self.exercise_combo.addItem("Ягодичный мостик", "glute_bridge")
         self.exercise_combo.currentIndexChanged.connect(self._on_exercise_changed)
 
-        self.camera_combo = QComboBox()
+        self.camera_combo = ComboBox()
         self.camera_combo.setMinimumWidth(190)
         self.refresh_cameras_button = QPushButton("Обновить")
         self.refresh_cameras_button.clicked.connect(self.camera_refresh_requested.emit)
@@ -93,9 +93,15 @@ class TrainingView(QWidget):
         self.status_label = QLabel("Готово к тренировке")
         self.status_label.setObjectName("StatusPill")
         self.status_label.setWordWrap(True)
-        self.status_label.setMaximumWidth(420)
-        self.status_label.setMinimumWidth(260)
-        self.status_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.status_label.setFixedWidth(420)
+        self.status_label.setAlignment(
+            Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
+        )
+
+        self.notice_label = QLabel()
+        self.notice_label.setWordWrap(True)
+        self.notice_label.setStyleSheet("color: #FFD166;")
+        self.notice_label.setVisible(False)
 
         self.start_button = QPushButton("Начать")
         self.start_button.setObjectName("PrimaryButton")
@@ -122,9 +128,9 @@ class TrainingView(QWidget):
         ):
             widget.setFocusPolicy(Qt.FocusPolicy.TabFocus)
 
-        self.diagnostics_panel = DiagnosticsPanel()
-        self.diagnostics_panel.setMinimumHeight(150)
-        self.diagnostics_panel.setMaximumHeight(320)
+        self.start_button.setFixedWidth(170)
+        self.pause_button.setFixedWidth(128)
+        self.stop_button.setFixedWidth(128)
         self.exercise_combo.setObjectName("ExerciseCombo")
         self._build_layout()
         self._on_source_changed(self.source_combo.currentIndex())
@@ -158,6 +164,7 @@ class TrainingView(QWidget):
         toolbar_layout.addStretch()
         toolbar_layout.addWidget(self.exercise_combo)
         root_layout.addLayout(toolbar_layout)
+        root_layout.addWidget(self.notice_label)
 
         content_layout = QHBoxLayout()
         content_layout.setSpacing(16)
@@ -171,9 +178,12 @@ class TrainingView(QWidget):
         right_layout.addWidget(self.repetitions_card)
         right_layout.addWidget(self.phase_card)
         right_layout.addStretch()
-        right_layout.addWidget(self.start_button)
+        right_layout.addWidget(
+            self.start_button, 0, Qt.AlignmentFlag.AlignHCenter
+        )
         session_buttons_layout = QHBoxLayout()
         session_buttons_layout.setSpacing(10)
+        session_buttons_layout.setAlignment(Qt.AlignmentFlag.AlignHCenter)
         session_buttons_layout.addWidget(self.pause_button)
         session_buttons_layout.addWidget(self.stop_button)
         right_layout.addLayout(session_buttons_layout)
@@ -295,6 +305,12 @@ class TrainingView(QWidget):
 
     def set_status(self, message):
         self.status_label.setText(message)
+        self.status_label.ensurePolished()
+        fit_text_height(self.status_label, self.status_label.width())
+
+    def show_notice(self, message):
+        self.notice_label.setText(message)
+        self.notice_label.setVisible(bool(message))
 
     def set_running(self, running):
         self.source_combo.setEnabled(not running)
@@ -311,12 +327,6 @@ class TrainingView(QWidget):
 
     def set_paused(self, paused):
         self.pause_button.setText("Продолжить" if paused else "Пауза")
-
-    def add_diagnostic_message(self, message):
-        self.diagnostics_panel.add_message(message)
-
-    def clear_diagnostics(self):
-        self.diagnostics_panel.clear()
 
     def set_frame(self, frame):
         self.video_widget.set_frame(frame)

@@ -47,20 +47,19 @@ class Sidebar(QFrame):
     EXPANDED_WIDTH = 248
     COLLAPSED_WIDTH = 72
 
-    def __init__(self, items, diagnostics_panel=None, parent=None):
+    def __init__(self, items, parent=None):
         super().__init__(parent)
         self.setObjectName("Sidebar")
         self.collapsed = False
         self.titles = dict(items)
         self.buttons = {}
-        self.diagnostics_panel = diagnostics_panel
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(14, 20, 14, 16)
         layout.setSpacing(8)
 
         header = QHBoxLayout()
-        self.logo_label = QLabel("✦ AI-тренер")
+        self.logo_label = QLabel("AI-тренер")
         self.logo_label.setStyleSheet("font-size: 14pt; font-weight: 800;")
         self.toggle_button = QPushButton()
         self.toggle_button.setObjectName("SidebarToggle")
@@ -102,11 +101,7 @@ class Sidebar(QFrame):
         for button in (*self.buttons.values(), self.help_button, self.toggle_button):
             button.setFocusPolicy(Qt.FocusPolicy.TabFocus)
 
-        self.bottom_spacer_index = layout.count()
         layout.addStretch(1)
-
-        if diagnostics_panel is not None:
-            layout.addWidget(diagnostics_panel, 2)
 
         self.set_collapsed(False)
 
@@ -119,9 +114,6 @@ class Sidebar(QFrame):
             self.COLLAPSED_WIDTH if self.collapsed else self.EXPANDED_WIDTH
         )
         self.logo_label.setVisible(not self.collapsed)
-
-        if self.diagnostics_panel is not None:
-            self.diagnostics_panel.setVisible(not self.collapsed)
 
         for section_id, button in self.buttons.items():
             title = self.titles[section_id]

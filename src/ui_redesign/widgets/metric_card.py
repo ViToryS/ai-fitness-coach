@@ -2,6 +2,8 @@
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QFrame, QLabel, QVBoxLayout
 
+from src.ui_redesign.widgets.text_fit import fit_text_height
+
 
 class MetricCard(QFrame):
     def __init__(
@@ -64,9 +66,23 @@ class MetricCard(QFrame):
 
     def set_value(self, value):
         self.value_label.setText(str(value))
+        self.fit()
 
     def set_description(self, description):
         self.description_label.setText(description)
+        self.fit()
+
+    def fit(self):
+        margins = self.layout().contentsMargins()
+        width = self.width() - margins.left() - margins.right() - 2
+
+        for label in (self.value_label, self.description_label):
+            label.ensurePolished()
+            fit_text_height(label, width)
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self.fit()
 
     def set_title(self, title):
         self.title_label.setText(title)
