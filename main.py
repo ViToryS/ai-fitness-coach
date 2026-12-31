@@ -1,4 +1,5 @@
-﻿import os
+
+import os
 import warnings
 
 os.environ["OPENCV_LOG_LEVEL"] = "SILENT"
@@ -20,18 +21,34 @@ warnings.filterwarnings(
 )
 
 import sys
+
 import cv2
+from PySide6.QtWidgets import QApplication
 
 try:
-    cv2.utils.logging.setLogLevel(cv2.utils.logging.LOG_LEVEL_SILENT)
+    cv2.utils.logging.setLogLevel(
+        cv2.utils.logging.LOG_LEVEL_SILENT
+    )
 except Exception:
     pass
 
-from PySide6.QtWidgets import QApplication
-from src.ui.main_window import MainWindow
+from src.infra.app_logging import (
+    configure_logging,
+    get_logger,
+    install_exception_hooks,
+)
+from src.ui_redesign.dialogs.error_notice import show_unexpected_error
+from src.ui_redesign.main_window import MainWindow
+
 
 if __name__ == "__main__":
+    configure_logging()
+    install_exception_hooks(show_unexpected_error)
     app = QApplication(sys.argv)
+    app.setStyle("Fusion")
     window = MainWindow()
-    window.show()
-    sys.exit(app.exec())
+    window.showMaximized()
+    window.show_first_run_if_needed()
+    code = app.exec()
+    get_logger("app").info("Приложение закрыто")
+    sys.exit(code)
